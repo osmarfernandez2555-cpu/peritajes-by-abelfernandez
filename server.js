@@ -41,6 +41,7 @@ if (process.env.DATABASE_URL) {
   store.listCol = async col => (await pool.query('SELECT data FROM per_docs WHERE col=$1 ORDER BY actualizado DESC', [col])).rows.map(r => r.data);
   store.putFoto = async (id, mime, buf) => pool.query('INSERT INTO per_fotos (id,mime,data,creado) VALUES ($1,$2,$3,$4)', [id, mime, buf, Date.now()]);
   store.getFoto = async id => (await pool.query('SELECT mime,data FROM per_fotos WHERE id=$1', [id])).rows[0] || null;
+  store.delFoto = async id => pool.query('DELETE FROM per_fotos WHERE id=$1', [id]);
 } else {
   // Sin base de datos: archivos en DATA_DIR (en Railway conviene un Volume montado ahí).
   const dDocs = path.join(DATA_DIR, 'docs'), dFotos = path.join(DATA_DIR, 'fotos');
@@ -53,6 +54,7 @@ if (process.env.DATABASE_URL) {
     .filter(x => x && x.col === col).sort((a, b) => b.actualizado - a.actualizado).map(x => x.data);
   store.putFoto = async (id, mime, buf) => { fs.writeFileSync(path.join(dFotos, id), buf); fs.writeFileSync(path.join(dFotos, id + '.mime'), mime); };
   store.getFoto = async id => { try { return { data: fs.readFileSync(path.join(dFotos, id)), mime: fs.readFileSync(path.join(dFotos, id + '.mime'), 'utf8') }; } catch (e) { return null; } };
+  store.delFoto = async id => { for (const f of [id, id + '.mime']) { try { fs.unlinkSync(path.join(dFotos, f)); } catch (e) {} } };
 }
 
 // Solo se permiten estas colecciones y rutas simples (ej.: peritajes/abc123, config/precios)
@@ -101,6 +103,10 @@ app.post('/api/fotos', auth, express.raw({ type: 'image/*', limit: '20mb' }), h(
   const id = crypto.randomBytes(16).toString('hex');
   await store.putFoto(id, mime, req.body);
   return { id };
+}));
+app.delete('/api/fotos/:id', auth, h(async req => {
+  if (!/^[a-f0-9]{32}$/.test(req.params.id)) throw err('Foto inválida');
+  await store.delFoto(req.params.id); return {};
 }));
 app.get('/_blob/:id', async (req, res) => {
   if (!/^[a-f0-9]{32}$/.test(req.params.id)) return res.status(404).end();

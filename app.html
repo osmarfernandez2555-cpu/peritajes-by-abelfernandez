@@ -118,6 +118,14 @@ textarea.inp{min-height:120px;resize:vertical;line-height:1.5}
 .rows{display:grid;gap:10px}
 .row{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px;text-align:left;width:100%;border:1px solid var(--line);background:var(--card);border-radius:14px;transition:border-color .15s,box-shadow .15s}
 .row:hover{border-color:var(--azul);box-shadow:0 6px 18px rgba(15,27,42,.08)}
+.row{position:relative;cursor:pointer}.row.picked{border-color:var(--azul);background:color-mix(in srgb,var(--azul) 7%,var(--card))}
+.pick{position:absolute;top:10px;left:10px;width:24px;height:24px;accent-color:var(--azul);z-index:1}
+.rdel{position:absolute;top:8px;right:8px;display:flex;align-items:center;gap:6px;min-height:36px;min-width:36px;justify-content:center;border:1px solid transparent;border-radius:9px;background:none;color:var(--mute);font-weight:700;font-size:13px;padding:0 8px}
+.rdel:hover{border-color:var(--line);color:var(--grave)}.rdel.sure{background:var(--grave);color:#fff;border-color:var(--grave)}
+.rr{padding-right:40px}
+.selbar{position:sticky;bottom:12px;margin-top:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--navy);color:#fff;padding:10px 14px;border-radius:14px;box-shadow:0 10px 30px rgba(15,27,42,.25)}
+.selbar span{flex:1}.selbar .ghost{color:#fff}.selbar #selAll{background:#22384f;border-color:#3c5f8b;color:#fff}
+.rows.selmode .row{padding-left:48px}.pick{top:50%;transform:translateY(-50%);left:14px}
 .thumb{width:72px;height:54px;border-radius:8px;background:var(--soft) center/cover;display:grid;place-items:center;color:var(--mute)}
 .row h4{margin:0;font-size:16px;font-weight:800}
 .row .m{font-size:13px;color:var(--mute);margin-top:2px}
@@ -376,6 +384,13 @@ function render(){if(S.view==='ed'&&S.cur)renderEd();else renderList()}
 
 function fotoURL(f){return f?.asset?'/_blob/'+f.asset:(S.blobs[f?.id]?.url||f?.data||'')}
 
+S.sel=new Set();S.selMode=false;
+function borrarPeritajes(ids){const set=new Set(ids);const ps=S.list.filter(p=>set.has(p.id));if(!ps.length)return;
+ S.list=S.list.filter(p=>!set.has(p.id));if(S.cur&&set.has(S.cur.id))S.cur=null;
+ for(const p of ps){if(S.db)S.db.doc('peritajes/'+p.id).delete().catch(()=>{});
+  if(S.assets?.delete)p.fotos.filter(f=>f.asset).forEach(f=>S.assets.delete(f.asset).catch(()=>{}))}
+ if(!S.db)localSave();
+ toast(ps.length===1?'Peritaje borrado':ps.length+' peritajes borrados');if(S.view!=='ed')renderList()}
 function renderList(){
  const q=S.q.toLowerCase();
  let L=S.list.filter(p=>(S.filt==='todos'||p.estado===S.filt)&&(!q||[vdesc(p),p.v.dominio,p.cli.nombre,p.perito].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.actualizado-a.actualizado);
@@ -384,17 +399,27 @@ function renderList(){
   <button class="btn go" id="nuevo">${ic('plus')}Nuevo peritaje</button></div>
  ${!S.online?`<p class="warn">Modo local: los peritajes se guardan solo en este equipo hasta que la app se conecte.</p>`:''}
  <div class="tools"><div class="srch">${ic('search')}<input class="inp" id="q" placeholder="Buscar por patente, auto, cliente o perito" value="${esc(S.q)}"></div>
- <div class="seg" id="filt">${['todos','borrador','terminado'].map(f=>`<button data-f="${f}" class="${S.filt===f?'on':''}">${f==='todos'?'Todos':f==='borrador'?'En curso':'Terminados'}</button>`).join('')}</div></div>
- <div class="rows">${L.map(p=>{const f=p.fotos.find(x=>x.slot==='frente')||p.fotos[0];const t=toma(p);return`<button class="row" data-id="${esc(p.id)}">
-  <span class="thumb" style="${f?`background-image:url('${esc(fotoURL(f))}')`:''}">${f?'':ic('car')}</span>
+ <div class="seg" id="filt">${['todos','borrador','terminado'].map(f=>`<button data-f="${f}" class="${S.filt===f?'on':''}">${f==='todos'?'Todos':f==='borrador'?'En curso':'Terminados'}</button>`).join('')}</div>
+ ${n?`<button class="btn" id="selMode">${ic(S.selMode?'x':'check')}${S.selMode?'Listo':'Seleccionar'}</button>`:''}</div>
+ <div class="rows ${S.selMode?'selmode':''}">${L.map(p=>{const f=p.fotos.find(x=>x.slot==='frente')||p.fotos[0];const t=toma(p);return`<div class="row ${S.sel&&S.sel.has(p.id)?'picked':''}" data-id="${esc(p.id)}" role="button" tabindex="0">
+  ${S.selMode?`<input type="checkbox" class="pick" data-pick="${esc(p.id)}" ${S.sel.has(p.id)?'checked':''} aria-label="Seleccionar">`:''}<span class="thumb" style="${f?`background-image:url('${esc(fotoURL(f))}')`:''}">${f?'':ic('car')}</span>
   <span><h4>${p.v.dominio?`<span class="dom">${esc(p.v.dominio.toUpperCase())}</span>`:''}${esc(vdesc(p))}</h4>
   <span class="m">${esc(p.cli.nombre||'Sin cliente')} · ${esc(p.v.motivo)} · ${fdate(p.creado)} · ${esc(p.perito)}</span></span>
-  <span class="rr num"><span class="mute">Arreglos</span><b>${money(totArr(p))}</b>${t?`<span class="mute">Oferta ${money(t.final)}</span>`:''}<span class="st ${p.estado}">${p.estado==='terminado'?'Terminado':'En curso'}</span></span></button>`}).join('')}</div>
+  <span class="rr num"><span class="mute">Arreglos</span><b>${money(totArr(p))}</b>${t?`<span class="mute">Oferta ${money(t.final)}</span>`:''}<span class="st ${p.estado}">${p.estado==='terminado'?'Terminado':'En curso'}</span></span>
+  ${S.selMode?'':`<button class="rdel" data-del="${esc(p.id)}" aria-label="Borrar peritaje" title="Borrar peritaje">${ic('trash')}</button>`}</div>`}).join('')}</div>
+ ${S.selMode?`<div class="selbar"><span><b>${S.sel.size}</b> seleccionado${S.sel.size===1?'':'s'}</span><button class="btn sm" id="selAll">${L.length&&L.every(p=>S.sel.has(p.id))?'Ninguno':'Todos'}</button><button class="btn sm" id="selBorrar" style="background:var(--grave);border-color:var(--grave);color:#fff" ${S.sel.size?'':'disabled'}>${ic('trash')}Borrar</button><button class="btn sm ghost" id="selX">Cancelar</button></div>`:''}
  ${!L.length?`<div class="empty card"><img src="icono.png" alt=""><h3 style="margin-top:12px">${n?'Nada coincide con la búsqueda':'Arrancá tu primer peritaje'}</h3><p class="mute small">Cargá el auto, sacá las fotos guiadas y dejá que la IA marque los daños.</p></div>`:''}`;
  $('#nuevo').onclick=()=>{S.cotSt=null;S.cotV={};S.cur=nuevo();S.step=0;touch();go('ed')};
  $('#q').oninput=e=>{S.q=e.target.value;const pos=e.target.selectionStart;renderList();const i=$('#q');i.focus();i.setSelectionRange(pos,pos)};
  $('#filt').onclick=e=>{const b=e.target.closest('button');if(b){S.filt=b.dataset.f;renderList()}};
- $$('.row').forEach(r=>r.onclick=()=>{S.cur=S.list.find(p=>p.id===r.dataset.id);S.step=0;S.cotSt=null;S.cotV={};go('ed')});
+ const abrir=id=>{S.cur=S.list.find(p=>p.id===id);S.step=0;S.cotSt=null;S.cotV={};go('ed')};
+ const pick=id=>{S.sel.has(id)?S.sel.delete(id):S.sel.add(id);renderList()};
+ $$('.row').forEach(r=>{r.onclick=e=>{if(e.target.closest('.rdel'))return;if(S.selMode)return pick(r.dataset.id);abrir(r.dataset.id)};r.onkeydown=e=>{if(e.key==='Enter'&&e.target===r)r.click()}});
+ $$('.rdel').forEach(b=>b.onclick=e=>{e.stopPropagation();if(!b.dataset.sure){b.dataset.sure=1;b.classList.add('sure');b.innerHTML=ic('trash')+'¿Borrar?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.classList.remove('sure');b.innerHTML=ic('trash')}},3000);return}borrarPeritajes([b.dataset.del])});
+ $('#selMode')&&($('#selMode').onclick=()=>{S.selMode=!S.selMode;S.sel=new Set();renderList()});
+ if(S.selMode){$('#selX').onclick=()=>{S.selMode=false;S.sel=new Set();renderList()};
+  $('#selAll').onclick=()=>{if(L.every(p=>S.sel.has(p.id)))S.sel=new Set();else L.forEach(p=>S.sel.add(p.id));renderList()};
+  $('#selBorrar').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.innerHTML=ic('trash')+`¿Borrar ${S.sel.size} para siempre?`;setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.innerHTML=ic('trash')+'Borrar'}},3500);return}borrarPeritajes([...S.sel]);S.selMode=false;S.sel=new Set();renderList()}}
 }
 
 const STEPS=['Auto','Fotos','Voz','Hallazgos','Checklist','Toma','Informe'];
@@ -715,7 +740,7 @@ function paneInforme(el){const p=S.cur;const vk=verK(p);
   try{await navigator.clipboard.writeText(txt);toast('Resumen copiado')}catch{toast('No se pudo copiar')}};
  $('#fin').onclick=()=>{p.estado=p.estado==='terminado'?'borrador':'terminado';if(!p.veredicto)p.veredicto=sugerirVeredicto(p);touch();renderEd();if(p.estado==='terminado')toast('Peritaje terminado')};
  $('#del').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.innerHTML=ic('trash')+'¿Borrar para siempre? Tocá de nuevo';b.style.color='var(--grave)';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.innerHTML=ic('trash')+'Borrar peritaje';b.style.color=''}},3500);return}
-  const id=p.id;S.list=S.list.filter(x=>x.id!==id);clearTimeout(saveT);if(S.db)S.db.doc('peritajes/'+id).delete().catch(()=>{});else localSave();S.cur=null;go('lista');toast('Peritaje borrado')};
+  clearTimeout(saveT);const id=p.id;S.cur=null;borrarPeritajes([id]);go('lista')};
  $('#dl')&&($('#dl').onclick=descargar);
  bindNav(el)}
 const LIBS=['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];

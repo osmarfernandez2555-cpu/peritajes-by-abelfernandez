@@ -67,7 +67,8 @@
     async upload(blob) {
       const j = await api('/api/fotos', { method: 'POST', headers: { 'Content-Type': blob.type || 'image/jpeg' }, body: blob });
       return { id: j.id, url: '/_blob/' + j.id, sizeBytes: blob.size, contentType: blob.type };
-    }
+    },
+    async delete(id) { await api('/api/fotos/' + id, { method: 'DELETE' }); }
   };
 
   // ---------- IA ----------
