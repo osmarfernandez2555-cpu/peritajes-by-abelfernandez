@@ -251,6 +251,9 @@ details.disc summary{cursor:pointer;font-weight:700;color:var(--mute);padding:8p
 .tri button+button{border-left:1px solid var(--line)}
 .tri button.ok.on{background:#cfe9c5;color:#1f5a14}.tri button.obs.on{background:#f5cf55;color:#2a1d00}.tri button.mal.on{background:#ef8a80;color:#2a0603}
 .ckx{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.fijos{display:grid;gap:8px}
+.fijo{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 14px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font-weight:700;background:var(--card)}
+.fijo input{width:22px;height:22px;accent-color:var(--azul);flex:none}.fijo span{flex:1}.fijo.on{border-color:var(--azul);background:color-mix(in srgb,var(--azul) 8%,var(--card))}
 .ckx .inp{flex:1 1 220px;min-height:40px;font-size:15px}
 </style>
 
@@ -324,7 +327,7 @@ const IC={camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2
 const ic=n=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 
 /* ---------- catálogos ---------- */
-const ZONAS={paragolpes_del:'Paragolpes delantero',capot:'Capot',parabrisas:'Parabrisas',techo:'Techo',luneta:'Luneta',baul:'Baúl / portón',paragolpes_tras:'Paragolpes trasero',guardabarro_del_izq:'Guardabarro del. izq.',puerta_del_izq:'Puerta del. izq.',puerta_tras_izq:'Puerta tras. izq.',guardabarro_tras_izq:'Guardabarro tras. izq.',guardabarro_del_der:'Guardabarro del. der.',puerta_del_der:'Puerta del. der.',puerta_tras_der:'Puerta tras. der.',guardabarro_tras_der:'Guardabarro tras. der.',neumaticos:'Neumáticos y llantas',opticas:'Ópticas y faros',espejos:'Espejos',interior:'Interior',motor:'Motor',tren_inferior:'Tren inferior / suspensión',electrico:'Eléctrico',escaner:'Escáner (códigos de falla)',otro:'Otro'};
+const ZONAS={paragolpes_del:'Paragolpes delantero',capot:'Capot',parabrisas:'Parabrisas',techo:'Techo',luneta:'Luneta',baul:'Baúl / portón',paragolpes_tras:'Paragolpes trasero',guardabarro_del_izq:'Guardabarro del. izq.',puerta_del_izq:'Puerta del. izq.',puerta_tras_izq:'Puerta tras. izq.',guardabarro_tras_izq:'Guardabarro tras. izq.',guardabarro_del_der:'Guardabarro del. der.',puerta_del_der:'Puerta del. der.',puerta_tras_der:'Puerta tras. der.',guardabarro_tras_der:'Guardabarro tras. der.',neumaticos:'Neumáticos y llantas',opticas:'Ópticas y faros',espejos:'Espejos',interior:'Interior',motor:'Motor',tren_inferior:'Tren inferior / suspensión',electrico:'Eléctrico',escaner:'Escáner (códigos de falla)',reacond:'Reacondicionamiento',otro:'Otro'};
 const MAPZ=['paragolpes_del','capot','parabrisas','techo','luneta','baul','paragolpes_tras','guardabarro_del_izq','puerta_del_izq','puerta_tras_izq','guardabarro_tras_izq','guardabarro_del_der','puerta_del_der','puerta_tras_der','guardabarro_tras_der','neumaticos'];
 const SLOTS=[
  ['frente','Frente','De frente, auto entero'],['d_izq','3/4 delantero izq.','Esquina del conductor'],['lat_izq','Lateral izquierdo','Todo el costado'],['t_izq','3/4 trasero izq.','Esquina trasera'],['trasera','Trasera','De atrás, auto entero'],['t_der','3/4 trasero der.','Esquina trasera'],['lat_der','Lateral derecho','Todo el costado'],['d_der','3/4 delantero der.','Esquina del acompañante'],
@@ -350,7 +353,10 @@ $('#whoBtn').addEventListener('click',()=>{$('#splash').hidden=false;requestAnim
 $('#whoName').textContent=S.perito||'—';
 
 /* ---------- datos ---------- */
-function nuevo(){return{id:uid(),creado:Date.now(),actualizado:Date.now(),fecha:today(),perito:S.perito||'Abel',estado:'borrador',v:{marca:'',modelo:'',version:'',anio:'',dominio:'',km:'',color:'',combustible:'Nafta',caja:'Manual',vin:'',motivo:'Permuta'},cli:{nombre:'',tel:''},fotos:[],h:[],ck:{},cko:{},voz:'',toma:{infoauto:'',ajuste:''},veredicto:'',conclusion:''}}
+const FIJOS=[{k:'pulido',l:'Pulido y limpieza interior',costo:300000,def:true},{k:'microbollo',l:'Microbollo vuelta',costo:300000,def:false}];
+const mkFijo=f=>({id:uid(),zona:'reacond',tipo:'Costo fijo',sev:'leve',desc:f.l,accion:'',costo:f.costo,costoIA:null,org:'fijo',fijo:f.k,foto:null,ok:true});
+function nuevo(){const p=nuevoBase();CHECK.forEach(g=>g[1].forEach(([k])=>p.ck[k]='ok'));FIJOS.filter(f=>f.def).forEach(f=>p.h.push(mkFijo(f)));return p}
+function nuevoBase(){return{id:uid(),creado:Date.now(),actualizado:Date.now(),fecha:today(),perito:S.perito||'Abel',estado:'borrador',v:{marca:'',modelo:'',version:'',anio:'',dominio:'',km:'',color:'',combustible:'Nafta',caja:'Manual',vin:'',motivo:'Permuta'},cli:{nombre:'',tel:''},fotos:[],h:[],ck:{},cko:{},voz:'',toma:{infoauto:'',ajuste:''},veredicto:'',conclusion:''}}
 const vdesc=p=>[p.v.marca,p.v.modelo,p.v.version,p.v.anio].filter(Boolean).join(' ')||'Auto sin cargar';
 const conf=p=>p.h.filter(h=>h.ok===true);
 const totArr=p=>conf(p).reduce((a,h)=>a+(+h.costo||0),0);
@@ -433,7 +439,7 @@ function carSVG(p,cls='carmap'){const zs=zonaSev(p);const c=k=>zs[k]||'';
  ${Z('guardabarro_del_izq','M34 50 H56 L54 140 H32 Z')}${Z('puerta_del_izq','M32 144 H64 V228 H32 Z')}${Z('puerta_tras_izq','M32 232 H64 V306 H32 Z')}${Z('guardabarro_tras_izq','M32 310 H54 L56 388 H34 Z')}
  ${Z('guardabarro_del_der','M164 50 H186 L188 140 H166 Z')}${Z('puerta_del_der','M156 144 H188 V228 H156 Z')}${Z('puerta_tras_der','M156 232 H188 V306 H156 Z')}${Z('guardabarro_tras_der','M166 310 H188 L186 388 H164 Z')}
  <text x="110" y="226" text-anchor="middle">TECHO</text><text x="110" y="96" text-anchor="middle">FRENTE</text><text x="110" y="354" text-anchor="middle">BAÚL</text></svg>`}
-function mapBlock(p){const zs=zonaSev(p);const others=Object.keys(zs).filter(k=>!MAPZ.includes(k));
+function mapBlock(p){const zs=zonaSev(p);const others=Object.keys(zs).filter(k=>!MAPZ.includes(k)&&k!=='reacond');
  return carSVG(p)+`<div class="legend"><span style="--c:#f5cf55">Leve</span><span style="--c:#f3a04f">Media</span><span style="--c:#ef8a80">Grave</span></div>
  ${others.length?`<div class="otherz">${others.map(k=>`<span class="sev ${zs[k]}">${esc(ZONAS[k]||k)}</span>`).join('')}</div>`:''}`}
 function paintAside(){const p=S.cur;if(!p||!$('#asum'))return;
@@ -569,9 +575,9 @@ function paneHall(el){const p=S.cur;const pend=p.h.filter(h=>h.ok==null),ok=conf
  const zsel=S.addZona||'';S.addZona='';
  const card=h=>{const f=p.fotos.find(x=>x.id===h.foto);return`<div class="h ${h.ok==null?'pend':''}" data-h="${h.id}">
   <div class="ph" style="${f?`background-image:url('${esc(fotoURL(f))}')`:''}">${f?'':ic(h.org==='voz'?'mic':'wrench')}</div>
-  <div><div class="top"><span class="sev ${h.sev}">${h.sev==='leve'?'Leve':h.sev==='media'?'Media':'Grave'}</span><b>${esc(ZONAS[h.zona]||h.zona)}</b>${h.tipo?`<span class="mute small">· ${esc(h.tipo)}</span>`:''}<span class="org">${h.org==='ia'?'IA foto':h.org==='voz'?'Voz':h.org==='check'?'Checklist':'Manual'}</span></div>
+  <div><div class="top"><span class="sev ${h.sev}">${h.sev==='leve'?'Leve':h.sev==='media'?'Media':'Grave'}</span><b>${esc(ZONAS[h.zona]||h.zona)}</b>${h.tipo?`<span class="mute small">· ${esc(h.tipo)}</span>`:''}<span class="org">${h.org==='ia'?'IA foto':h.org==='voz'?'Voz':h.org==='check'?'Checklist':h.org==='fijo'?'Costo fijo':'Manual'}</span></div>
   ${h.desc?`<p>${esc(h.desc)}</p>`:''}${h.accion?`<p class="mute">Arreglo: ${esc(h.accion)}</p>`:''}
-  <div class="ctl"><span class="cost">$<input inputmode="numeric" data-c="${h.id}" value="${fmtN(h.costo)}" aria-label="Costo del arreglo"></span>
+  <div class="ctl"><span class="cost">$<input inputmode="numeric" data-c="${h.id}" value="${fmtN(h.costo)}" aria-label="Costo del arreglo" ${h.fijo?'readonly':''}></span>
   ${h.costoIA!=null&&h.costoIA!==h.costo?`<span class="iasug">IA sugirió ${money(h.costoIA)}</span>`:h.costoIA!=null?`<span class="iasug">Costo sugerido por IA</span>`:''}
   <select class="inp" data-s="${h.id}" style="width:auto;min-height:40px" aria-label="Severidad">${['leve','media','grave'].map(s=>`<option value="${s}" ${h.sev===s?'selected':''}>${s[0].toUpperCase()+s.slice(1)}</option>`).join('')}</select>
   ${h.ok==null?`<button class="btn sm go" data-ok="${h.id}">${ic('check')}Confirmar</button><button class="btn sm" data-no="${h.id}">${ic('x')}Descartar</button>`:h.ok===false?`<button class="btn sm" data-ok="${h.id}">Recuperar</button>`:`<button class="btn sm ghost" data-rm="${h.id}" aria-label="Borrar hallazgo">${ic('trash')}</button>`}</div></div></div>`};
@@ -601,11 +607,15 @@ function paneHall(el){const p=S.cur;const pend=p.h.filter(h=>h.ok==null),ok=conf
  bindNav(el)}
 
 /* ---------- paso 5: checklist ---------- */
-function paneCheck(el){const p=S.cur;el.innerHTML=`<div class="card pane"><h3>Checklist de revisión</h3><p class="mute small" style="margin-top:-4px">OK, Observación o Mal. Si algo está mal, agregale el arreglo con su costo y pasa directo al informe.</p>
+function paneCheck(el){const p=S.cur;CHECK.forEach(g=>g[1].forEach(([k])=>{if(!p.ck[k])p.ck[k]='ok'}));
+ el.innerHTML=`<div class="card pane"><h3>Reacondicionamiento</h3><p class="mute small" style="margin-top:-4px">Trabajos con costo fijo. Se suman a los arreglos y al informe.</p>
+ <div class="fijos">${FIJOS.map(f=>{const on=p.h.some(h=>h.fijo===f.k&&h.ok!==false);return`<label class="fijo ${on?'on':''}"><input type="checkbox" data-fijo="${f.k}" ${on?'checked':''}><span>${f.l}</span><b class="num">${money(f.costo)}</b></label>`}).join('')}</div>
+ <h3 style="margin-top:22px">Checklist de revisión</h3><p class="mute small" style="margin-top:-4px">Arranca todo en OK. Cambiá a Obs. o Mal lo que falle y agregale el arreglo con su costo.</p>
  ${CHECK.map(([g,items])=>`<div class="ckg"><h3 style="font-size:15px;color:var(--azulTxt)">${g}</h3>${items.map(([k,l])=>{const v=p.ck[k];const lk=p.h.find(h=>h.ck===k);return`<div class="ck"><span>${l}</span><div class="tri" role="group" aria-label="${l}">${[['ok','OK'],['obs','Obs.'],['mal','Mal']].map(([s,t])=>`<button class="${s} ${v===s?'on':''}" data-ck="${k}" data-v="${s}" aria-pressed="${v===s}">${t}</button>`).join('')}</div>
  ${v&&v!=='ok'?`<div class="ckx"><input class="inp" data-cko="${k}" placeholder="Qué tiene" value="${esc(p.cko[k]||'')}">${lk?`<span class="sev ${lk.sev}">Arreglo ${money(lk.costo)}</span>`:`<button class="btn sm" data-cka="${k}" data-l="${esc(l)}">${ic('wrench')}Agregar arreglo</button>`}</div>`:''}</div>`}).join('')}</div>`).join('')}
  ${navBtns()}</div>`;
- $$('[data-ck]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.ck;p.ck[k]=p.ck[k]===b.dataset.v?undefined:b.dataset.v;if(!p.ck[k])delete p.ck[k];touch();const y=window.scrollY;renderEd();window.scrollTo({top:y})});
+ $$('[data-fijo]',el).forEach(c=>c.onchange=()=>{const f=FIJOS.find(x=>x.k===c.dataset.fijo);p.h=p.h.filter(h=>h.fijo!==f.k);if(c.checked)p.h.push(mkFijo(f));touch();const y=window.scrollY;renderEd();window.scrollTo({top:y})});
+ $$('[data-ck]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.ck;p.ck[k]=b.dataset.v;touch();const y=window.scrollY;renderEd();window.scrollTo({top:y})});
  $$('[data-cko]',el).forEach(i=>i.oninput=()=>{p.cko[i.dataset.cko]=i.value;touch()});
  $$('[data-cka]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.cka;const g=CHECK.find(g=>g[1].some(i=>i[0]===k))[0];const zona=g==='Mecánica'?(k==='tren'||k==='direccion'?'tren_inferior':'motor'):g==='Eléctrico y confort'?'electrico':g==='Interior'?'interior':g==='Neumáticos'?'neumaticos':'escaner';
   const h=mkH({zona,desc:b.dataset.l+(p.cko[k]?': '+p.cko[k]:''),sev:p.ck[k]==='mal'?'media':'leve',costo:0},'manual',null,true);h.org='check';h.ck=k;p.h.push(h);touch();S.step=3;renderEd();setTimeout(()=>{const i=$(`[data-c="${h.id}"]`);i?.scrollIntoView({block:'center'});i?.focus()},60)});
