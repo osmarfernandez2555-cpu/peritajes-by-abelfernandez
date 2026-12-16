@@ -7,6 +7,8 @@
 //   downloads -> descarga directa del navegador
 (function () {
   if (window.claude && window.claude.use) return;
+  // App instalable (iPhone: Compartir → Agregar a inicio · Android: Instalar app)
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 
   let TOKEN = '';
   try { TOKEN = localStorage.getItem('per_token') || ''; } catch (e) {}

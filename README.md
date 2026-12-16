@@ -2,9 +2,16 @@
 
 App de peritajes de Tutu Automotores: fotos guiadas con detección de daños por IA, descripción del auto por voz, hallazgos con costo, checklist, oferta de toma conectada al [cotizador](https://calculador-de-toma-production.up.railway.app/) e informe descargable.
 
+## Instalarla en el celular
+
+- **iPhone:** abrí el link de Railway en **Safari** → botón Compartir (cuadrado con flecha) → **Agregar a inicio** → Agregar. Queda el ícono de Tutu y abre a pantalla completa.
+- **Android:** abrí el link en **Chrome** → menú ⋮ → **Instalar app** (o "Agregar a la pantalla principal").
+
 ## Cómo está armada
 
-- `public/index.html`: la app (la misma que corre en claude.ai).
+- `app.html`: la app tal cual corre en claude.ai. Después de cambiarla, correr `python3 build.py` para generar `public/index.html`.
+- `public/index.html`: la app con lo necesario para instalarla en iPhone y Android (generado por `build.py`).
+- `public/manifest.webmanifest`, `public/sw.js` y los íconos: app instalable.
 - `public/claude-shim.js`: fuera de claude.ai conecta la app con este servidor (base de datos, fotos, IA, dictado y descargas).
 - `server.js`: guarda peritajes y fotos en PostgreSQL y llama a la IA (Gemini, o Claude si no hay clave de Gemini).
 

@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Peritajes by Abel Fernández</title>
+<meta name="claude:search" content="App de peritajes de autos usados para una concesionaria: se cargan fotos guiadas del vehículo, la IA detecta daños visibles y sugiere costos, se describe el auto por voz y se arma un informe con mapa de daños, checklist, costos de reacondicionamiento y oferta de toma. Parecida a apps de inspección vehicular con IA. Interfaz azul oscura con tipografía Montserrat.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,800;1,900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1f5,#0b131d);--card:light-dark(#fff,#132030);--ink:light-dark(#0F1B2A,#e8eef6);--mute:light-dark(#506176,#9db0c6);--line:light-dark(#d6dde6,#243649);--navy:#0F1B2A;--azul:#2069A4;--azul2:#2F5798;--azulTxt:light-dark(#1b5c91,#7fb6e6);--verde:#82B735;--leve:#E0A100;--media:#E06A00;--grave:#D23B2E;--ok:light-dark(#2f7d32,#7cc47f);--soft:light-dark(#e6eef7,#1a2b40)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Montserrat,system-ui,sans-serif;overflow-x:clip}
+::selection{background:var(--azul);color:#fff}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--azul);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#splash{position:fixed;inset:0;z-index:50;padding-top:max(24px,env(safe-area-inset-top))!important;background:radial-gradient(120% 90% at 20% 10%,#1d3a63 0%,#0F1B2A 60%);color:#fff;display:grid;place-items:center;padding:24px;transition:opacity .45s cubic-bezier(.16,1,.3,1),transform .45s cubic-bezier(.16,1,.3,1)}
+#splash.out{opacity:0;transform:scale(1.02);pointer-events:none}
+.sp-in{max-width:560px;width:100%;display:grid;gap:22px;justify-items:start}
+.sp-in img.ic{width:84px;height:84px;animation:pop .7s cubic-bezier(.16,1,.3,1) both}
+.sp-t{margin:0;font-weight:900;font-style:italic;font-size:clamp(52px,13vw,96px);line-height:.92;letter-spacing:-.02em;animation:rise .8s .08s cubic-bezier(.16,1,.3,1) both}
+.sp-by{margin:-10px 0 0;font-size:clamp(18px,4.6vw,26px);font-weight:800;font-style:italic;color:#9cc9f0;animation:rise .8s .16s cubic-bezier(.16,1,.3,1) both}
+.sp-who{margin:8px 0 0;color:#c9d6e6;font-size:15px}
+.sp-btns{display:flex;flex-wrap:wrap;gap:10px}
+.sp-btns button{min-height:52px;padding:0 22px;border-radius:12px;border:1.5px solid #3c5f8b;background:#16263a;color:#fff;font-weight:700}
+.sp-btns button.on{background:var(--verde);border-color:var(--verde);color:#0F1B2A}
+.sp-btns button:hover{border-color:#9cc9f0}
+.sp-logo{width:170px;opacity:.85;margin-top:18px}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@keyframes pop{from{opacity:0;transform:scale(.6) rotate(-12deg)}}
+</style>
+<div id="splash" role="dialog" aria-label="Ingreso">
+ <div class="sp-in">
+  <img class="ic" src="icono.png" alt="">
+  <div><h1 class="sp-t">PERITAJES</h1><p class="sp-by">by Abel Fernández</p></div>
+  <p class="sp-who">¿Quién hace el peritaje?</p>
+  <div class="sp-btns" id="spBtns"><button data-p="Abel">Entrar como Abel</button><button data-p="Cone">Entrar como Cone</button></div>
+  <img class="sp-logo" src="logo-blanco.png" alt="Tutu Automotores">
+ </div>
+</div>
+
+<style>
+header{background:var(--navy);color:#fff;position:sticky;top:0;z-index:20;padding-top:env(safe-area-inset-top)}
+.hd{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.hd{max-width:1320px;margin:auto;display:flex;align-items:center;gap:12px;padding:10px 16px;min-height:60px}
+.hd img{width:36px;height:36px}
+.brand{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;line-height:1}
+.brand b{font-weight:900;font-style:italic;font-size:22px;letter-spacing:-.01em}
+.brand span{font-weight:800;font-style:italic;font-size:13px;color:#9cc9f0}
+.hd .sp{flex:1}
+.who{display:flex;align-items:center;gap:8px;border:1px solid #33506f;border-radius:999px;padding:6px 6px 6px 14px;font-size:14px;color:#c9d6e6;background:none;min-height:44px}
+.who strong{color:#fff}
+.who i{font-style:normal;background:#22384f;border-radius:999px;padding:4px 10px;font-size:12px;color:#fff}
+.sync{font-size:12px;color:#9db0c6;display:flex;align-items:center;gap:6px}
+.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--verde)}
+.sync.off::before{background:var(--leve)}
+@media(max-width:560px){.sync{display:none}.brand span{font-size:12px}.who i,.who .lbl{display:none}.who{padding:6px 14px}.hd{gap:10px;padding:8px 12px}.brand b{font-size:19px}}
+</style>
+<header><div class="hd">
+ <img src="icono.png" alt="">
+ <div class="brand"><b>PERITAJES</b><span>by Abel Fernández</span></div>
+ <div class="sp"></div>
+ <span class="sync" id="sync">Conectando…</span>
+ <button class="who" id="whoBtn" aria-label="Cambiar perito"><span class="lbl">Perito</span> <strong id="whoName">—</strong> <i>cambiar</i></button>
+</div></header>
+
+<style>
+main{max-width:1320px;margin:auto;padding:18px 16px 110px}
+.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:15px;transition:background .15s,border-color .15s,transform .1s}
+.btn:hover{border-color:var(--azul)}
+.btn:active{transform:translateY(1px)}
+.btn.pri{background:var(--azul);border-color:var(--azul);color:#fff}
+.btn.pri:hover{background:var(--azul2)}
+.btn.go{background:var(--verde);border-color:var(--verde);color:#0F1B2A}
+.btn.ghost{background:none;border-color:transparent}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn svg,.ico{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px}
+h2{font-size:clamp(24px,4vw,32px);line-height:1.08;margin:0;font-weight:800;letter-spacing:-.01em}
+h3{font-size:18px;margin:0 0 10px;font-weight:800}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+label.f{display:grid;gap:5px;font-size:13px;font-weight:700;color:var(--mute)}
+.inp{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);font-size:16px;color:var(--ink)}
+.inp:focus{border-color:var(--azul);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--azul) 25%,transparent)}
+textarea.inp{min-height:120px;resize:vertical;line-height:1.5}
+.note{background:var(--soft);border-radius:10px;padding:10px 14px;font-size:14px}
+.warn{background:color-mix(in srgb,var(--leve) 18%,var(--card));border-radius:10px;padding:10px 14px;font-size:14px}
+.sev{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px;color:#1b1203}
+.sev.leve{background:#f5cf55}.sev.media{background:#f3a04f}.sev.grave{background:#ef8a80;color:#2a0603}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;transition:.3s cubic-bezier(.16,1,.3,1);z-index:60;max-width:92vw;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.toast.on{opacity:1;transform:translateX(-50%)}
+</style>
+<main id="app"><p class="mute">Cargando peritajes…</p></main>
+<div class="toast" id="toast" role="status"></div>
+
+<style>
+/* lista */
+.lhead{display:flex;flex-wrap:wrap;gap:14px;align-items:end;justify-content:space-between;margin-bottom:16px}
+.lhead p{margin:6px 0 0}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.srch{position:relative;flex:1 1 260px}
+.srch svg{position:absolute;left:12px;top:13px;width:20px;height:20px;stroke:var(--mute)}
+.srch .inp{padding-left:42px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;padding:0 14px;min-height:44px;font-weight:700;font-size:14px;color:var(--mute)}
+.seg button.on{background:var(--navy);color:#fff}
+.rows{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px;text-align:left;width:100%;border:1px solid var(--line);background:var(--card);border-radius:14px;transition:border-color .15s,box-shadow .15s}
+.row:hover{border-color:var(--azul);box-shadow:0 6px 18px rgba(15,27,42,.08)}
+.thumb{width:72px;height:54px;border-radius:8px;background:var(--soft) center/cover;display:grid;place-items:center;color:var(--mute)}
+.row h4{margin:0;font-size:16px;font-weight:800}
+.row .m{font-size:13px;color:var(--mute);margin-top:2px}
+.dom{display:inline-block;font-weight:800;font-size:12px;border:1.5px solid var(--ink);border-radius:5px;padding:0 6px;margin-right:6px;letter-spacing:.04em}
+.rr{text-align:right;font-size:13px}
+.rr b{display:block;font-size:16px}
+.st{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:2px 9px;margin-top:4px}
+.st.borrador{background:var(--soft);color:var(--azulTxt)}.st.terminado{background:color-mix(in srgb,var(--verde) 30%,var(--card))}
+.empty{padding:40px 20px;text-align:center}
+.empty img{width:64px;opacity:.9}
+@media(max-width:560px){.row{grid-template-columns:56px minmax(0,1fr)}.thumb{width:56px;height:46px}.rr{grid-column:2;text-align:left;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.rr b{display:inline}.rr .st{margin:0}}
+</style>
+
+<style>
+/* editor */
+.etop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.etop h2{flex:1 1 240px}
+.steps{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px;margin-bottom:8px;scrollbar-width:thin}
+.steps button{flex:none;scroll-snap-align:start;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:14px;color:var(--mute)}
+.steps button i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--soft);color:var(--azulTxt)}
+.steps button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.steps button.on i{background:var(--azul);color:#fff}
+.steps button.done i{background:var(--verde);color:#0F1B2A}
+.ed{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+.aside{position:sticky;top:76px;display:grid;gap:12px}
+.pane{padding:18px}
+.pane>h3:first-child{margin-top:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:14px}
+.chip.on{background:var(--azul);border-color:var(--azul);color:#fff}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
+.bbar{display:none}
+@media(max-width:980px){.ed{grid-template-columns:minmax(0,1fr)}.aside{position:static}.aside .mapcard{display:none}
+ .bbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--navy);color:#fff;padding:10px 16px calc(10px + env(safe-area-inset-bottom));gap:14px;align-items:center;justify-content:space-between;font-size:13px}
+ .bbar b{display:block;font-size:17px}
+ .aside .sumcard{display:none}}
+</style>
+
+<style>
+/* mapa */
+.mapcard{padding:14px}
+.carmap{width:100%;max-width:240px;display:block;margin:4px auto 0}
+.carmap .z{fill:light-dark(#e8eef5,#1d2e43);stroke:light-dark(#9fb2c7,#3d5774);stroke-width:1.5;cursor:pointer;transition:fill .2s}
+.carmap .z:hover{stroke:var(--azul);stroke-width:2.5}
+.carmap .z.leve{fill:#f5cf55}.carmap .z.media{fill:#f3a04f}.carmap .z.grave{fill:#ef8a80}
+.carmap .glass{fill:light-dark(#c9dcef,#2a4766)}
+.carmap .glass.leve{fill:#f5cf55}.carmap .glass.media{fill:#f3a04f}.carmap .glass.grave{fill:#ef8a80}
+.carmap .wh{fill:#2b3542}.carmap .wh.leve{fill:#c99700}.carmap .wh.media{fill:#c45c00}.carmap .wh.grave{fill:#b22c21}
+.carmap text{font:700 9px Montserrat,sans-serif;fill:var(--mute)}
+.legend{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:8px}
+.legend span{display:flex;align-items:center;gap:5px}.legend span::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--c)}
+.otherz{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;justify-content:center}
+.otherz span{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--soft)}
+.sumcard{padding:16px;display:grid;gap:10px}
+.sumrow{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.sumrow b{font-size:16px}
+.big{font-size:28px;font-weight:900;font-style:italic;letter-spacing:-.01em;line-height:1.1}
+</style>
+
+<style>
+/* fotos */
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,calc(50% - 6px)),1fr));gap:12px}
+@media(max-width:560px){.slot .hint{display:none}.slot .lab{font-size:13px}}
+.slot{position:relative;border:1.5px dashed var(--line);border-radius:12px;background:var(--card);aspect-ratio:4/3;display:grid;place-items:center;text-align:center;padding:10px;overflow:hidden}
+.slot:not(.has){aspect-ratio:auto;min-height:150px}
+.slot.has{border-style:solid;padding:0}
+.slot img{width:100%;height:100%;object-fit:cover;display:block}
+.slot .lab{font-weight:800;font-size:14px}
+.slot .hint{font-size:12px;color:var(--mute);margin-top:2px}
+.slot .acts{display:flex;gap:6px;justify-content:center;margin-top:8px}
+.slot .acts label{min-height:38px;width:42px;border-radius:9px;border:1px solid var(--line);display:grid;place-items:center;cursor:pointer;background:var(--bg)}
+.slot .acts label:hover{border-color:var(--azul)}
+.slot input{position:absolute;width:1px;height:1px;opacity:0}
+.ov{position:absolute;inset:auto 0 0 0;background:linear-gradient(transparent,rgba(8,14,22,.88));color:#fff;padding:22px 10px 8px;text-align:left;font-size:12px;display:flex;align-items:flex-end;gap:6px}
+.ov b{flex:1;font-size:13px}
+.ov button{border:0;border-radius:8px;min-height:34px;min-width:34px;background:rgba(255,255,255,.18);color:#fff;display:grid;place-items:center}
+.badge{position:absolute;top:8px;left:8px;font-size:11px;font-weight:800;border-radius:999px;padding:3px 9px;background:rgba(15,27,42,.82);color:#fff;display:flex;gap:5px;align-items:center}
+.badge.ok{background:#2f7d32}.badge.dmg{background:#b22c21}
+.spin{width:12px;height:12px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.fbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+</style>
+
+<style>
+/* voz */
+.mic{display:grid;justify-items:center;gap:12px;padding:22px 10px 8px;text-align:center}
+.micb{width:108px;height:108px;border-radius:50%;border:0;background:var(--azul);color:#fff;display:grid;place-items:center;box-shadow:0 8px 20px rgba(15,27,42,.22);transition:transform .2s,background .2s}
+.micb svg{width:42px;height:42px}
+.micb.on{background:var(--grave);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 18px color-mix(in srgb,var(--grave) 18%,transparent)}}
+.live{min-height:24px;font-style:italic;color:var(--azulTxt);font-weight:600}
+</style>
+
+<style>
+/* hallazgos */
+.hl{display:grid;gap:10px}
+.h{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.h.pend{border-color:var(--azul);background:color-mix(in srgb,var(--azul) 6%,var(--card))}
+.h .ph{width:64px;height:64px;border-radius:8px;background:var(--soft) center/cover;display:grid;place-items:center;color:var(--mute)}
+.h .top{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.h .top b{font-size:15px}
+.h .org{font-size:11px;font-weight:800;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+.h p{margin:4px 0;font-size:14px}
+.h .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.cost{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding-left:10px;min-height:40px}
+.cost input{border:0;background:none;width:120px;min-height:38px;padding:0 8px;font-weight:800;font-size:16px;outline:none}
+.cost:focus-within{border-color:var(--azul)}
+.iasug{font-size:12px;color:var(--mute)}
+.hform{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));align-items:end}
+details.disc summary{cursor:pointer;font-weight:700;color:var(--mute);padding:8px 0}
+</style>
+
+<style>
+/* checklist */
+.ckg{margin-bottom:16px}
+.ck{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ck:last-child{border-bottom:0}
+.ck span{font-size:15px;font-weight:600}
+.tri{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tri button{border:0;background:var(--card);min-width:50px;min-height:40px;font-size:13px;font-weight:800;color:var(--mute)}
+.tri button+button{border-left:1px solid var(--line)}
+.tri button.ok.on{background:#cfe9c5;color:#1f5a14}.tri button.obs.on{background:#f5cf55;color:#2a1d00}.tri button.mal.on{background:#ef8a80;color:#2a0603}
+.ckx{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.ckx .inp{flex:1 1 220px;min-height:40px;font-size:15px}
+</style>
+
+<style>
+/* toma */
+.calc{display:grid;gap:8px;margin-top:14px}
+.cl{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.cl.neg b{color:var(--grave)}
+.cl.tot{border:0;padding-top:14px}
+.cot{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--soft);border-radius:12px;padding:14px 16px}
+.cot>div{display:grid;gap:4px;flex:1 1 260px}
+.cl.tot b{font-size:30px;font-weight:900;font-style:italic;color:var(--azulTxt)}
+</style>
+
+<style>
+/* informe */
+.rep{color-scheme:light;background:#fff;color:#0F1B2A;border-radius:14px;overflow:hidden;border:1px solid var(--line);box-shadow:0 14px 40px rgba(15,27,42,.12)}
+.rh{background:#0F1B2A;color:#fff;display:flex;align-items:center;gap:16px;padding:18px 22px;flex-wrap:wrap}
+.rh img{height:40px}
+.rh .t{flex:1;text-align:right;line-height:1.1}
+.rh .t b{font-size:22px;font-weight:900;font-style:italic;display:block}
+.rh .t span{font-size:12px;color:#9cc9f0;font-weight:700}
+.rb{padding:20px 22px;display:grid;gap:18px}
+.rb h4{margin:0 0 8px;font-size:13px;font-weight:800;color:#2069A4;text-transform:uppercase;letter-spacing:.04em}
+.rdat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 16px;font-size:14px}
+.rdat div span{display:block;font-size:11px;color:#506176;font-weight:700}
+.rdat div b{font-weight:700}
+.verd{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:10px;font-weight:800}
+.verd.apto{background:#dff0d6}.verd.rep{background:#fbe7b5}.verd.no{background:#f9d4cf}
+.rt{width:100%;border-collapse:collapse;font-size:13px}
+.rt th{text-align:left;font-size:11px;color:#506176;border-bottom:1.5px solid #0F1B2A;padding:6px 4px}
+.rt td{border-bottom:1px solid #e2e7ee;padding:7px 4px;vertical-align:top}
+.rt td.r,.rt th.r{text-align:right;white-space:nowrap}
+.rt img{width:54px;height:40px;object-fit:cover;border-radius:4px}
+.rgal{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.rgal figure{margin:0;font-size:11px;color:#506176}
+.rgal img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;display:block}
+.rmapw{display:grid;grid-template-columns:180px minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:600px){.rmapw{grid-template-columns:minmax(0,1fr)}.rmapw svg{max-width:160px;margin:auto}}
+.rtot{display:grid;gap:4px;font-size:14px}
+.rtot div{display:flex;justify-content:space-between;gap:10px}
+.rtot .f{font-size:20px;font-weight:900;border-top:1.5px solid #0F1B2A;padding-top:8px;margin-top:4px}
+.firma{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap;font-size:13px;color:#506176;border-top:1px solid #e2e7ee;padding-top:14px}
+.firma b{color:#0F1B2A;font-size:15px;display:block}
+.ractions{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+</style>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(Math.round(+n||0));
+const fmtN=n=>n?new Intl.NumberFormat('es-AR').format(Math.round(n)):'';
+const parseN=s=>+(String(s||'').replace(/[^\d]/g,''))||0;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fdate=ts=>new Date(ts).toLocaleDateString('es-AR',{day:'2-digit',month:'short',year:'numeric'});
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2800)};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+
+const IC={camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/>',image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5M8 22h8"/>',spark:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4M17 5h4"/>',plus:'<path d="M12 5v14M5 12h14"/>',trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',check:'<path d="M20 6 9 17l-5-5"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',download:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',back:'<path d="M15 18l-6-6 6-6"/>',next:'<path d="M9 18l6-6-6-6"/>',wrench:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/>',file:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h6"/>',stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',car:'<path d="M5 17h14M3 13l2-6h14l2 6v4H3z"/><circle cx="7.5" cy="17" r="1.8"/><circle cx="16.5" cy="17" r="1.8"/>'};
+const ic=n=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+
+/* ---------- catálogos ---------- */
+const ZONAS={paragolpes_del:'Paragolpes delantero',capot:'Capot',parabrisas:'Parabrisas',techo:'Techo',luneta:'Luneta',baul:'Baúl / portón',paragolpes_tras:'Paragolpes trasero',guardabarro_del_izq:'Guardabarro del. izq.',puerta_del_izq:'Puerta del. izq.',puerta_tras_izq:'Puerta tras. izq.',guardabarro_tras_izq:'Guardabarro tras. izq.',guardabarro_del_der:'Guardabarro del. der.',puerta_del_der:'Puerta del. der.',puerta_tras_der:'Puerta tras. der.',guardabarro_tras_der:'Guardabarro tras. der.',neumaticos:'Neumáticos y llantas',opticas:'Ópticas y faros',espejos:'Espejos',interior:'Interior',motor:'Motor',tren_inferior:'Tren inferior / suspensión',electrico:'Eléctrico',escaner:'Escáner (códigos de falla)',otro:'Otro'};
+const MAPZ=['paragolpes_del','capot','parabrisas','techo','luneta','baul','paragolpes_tras','guardabarro_del_izq','puerta_del_izq','puerta_tras_izq','guardabarro_tras_izq','guardabarro_del_der','puerta_del_der','puerta_tras_der','guardabarro_tras_der','neumaticos'];
+const SLOTS=[
+ ['frente','Frente','De frente, auto entero'],['d_izq','3/4 delantero izq.','Esquina del conductor'],['lat_izq','Lateral izquierdo','Todo el costado'],['t_izq','3/4 trasero izq.','Esquina trasera'],['trasera','Trasera','De atrás, auto entero'],['t_der','3/4 trasero der.','Esquina trasera'],['lat_der','Lateral derecho','Todo el costado'],['d_der','3/4 delantero der.','Esquina del acompañante'],
+ ['tablero','Tablero (km)','Contacto puesto, testigos'],['int_del','Interior delantero','Butacas y volante'],['int_tras','Interior trasero','Asientos traseros'],['motor','Motor','Capot abierto'],['baul','Baúl','Abierto, con auxilio'],['neum','Neumáticos','Banda de rodamiento'],['vin','Chasis / VIN','Grabado o chapa'],['extra','Detalle extra','Cualquier daño puntual']];
+const SLOTL={...Object.fromEntries(SLOTS.map(s=>[s[0],s[1]])),escaner:'Escáner'};
+const CHECK=[
+ ['Mecánica',[['arranque','Arranque y ralentí'],['ruidos','Ruidos de motor'],['perdidas','Pérdidas de aceite / agua'],['humo','Humo en escape'],['caja','Caja y embrague'],['frenos','Frenos'],['tren','Tren delantero / suspensión'],['direccion','Dirección']]],
+ ['Eléctrico y confort',[['luces','Luces y giros'],['testigos','Tablero y testigos'],['ac','Aire acondicionado / calefacción'],['vidrios','Levantavidrios y cierre'],['bateria','Batería'],['multimedia','Multimedia / estéreo']]],
+ ['Interior',[['tapizado','Tapizados'],['volante','Volante y palanca'],['olor','Olores / humedad'],['cinturones','Cinturones de seguridad']]],
+ ['Neumáticos',[['n_del','Delanteros'],['n_tras','Traseros'],['auxilio','Auxilio, gato y llave']]],
+ ['Escáner',[['dtc','Códigos de falla (DTC)'],['testigos_esc','Testigos que no se apagan']]]];
+const MULTI=['extra','escaner'];
+const MOTIVOS=['Permuta','Consignación','Compra directa'];
+
+/* ---------- estado ---------- */
+const S={perito:LS.get('per_perito',''),list:[],cur:null,step:0,q:'',filt:'todos',db:null,assets:null,sample:null,dict:null,downloads:null,online:false,blobs:{},precios:LS.get('per_precios',{pano:'',hora:''}),listening:false};
+
+/* ---------- splash ---------- */
+function paintSplash(){$$('#spBtns button').forEach(b=>b.classList.toggle('on',b.dataset.p===S.perito))}
+paintSplash();
+$('#spBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.perito=b.dataset.p;LS.set('per_perito',S.perito);$('#whoName').textContent=S.perito;$('#splash').classList.add('out');setTimeout(()=>$('#splash').hidden=true,500)});
+$('#whoBtn').addEventListener('click',()=>{$('#splash').hidden=false;requestAnimationFrame(()=>$('#splash').classList.remove('out'));paintSplash()});
+$('#whoName').textContent=S.perito||'—';
+
+/* ---------- datos ---------- */
+function nuevo(){return{id:uid(),creado:Date.now(),actualizado:Date.now(),fecha:today(),perito:S.perito||'Abel',estado:'borrador',v:{marca:'',modelo:'',version:'',anio:'',dominio:'',km:'',color:'',combustible:'Nafta',caja:'Manual',vin:'',motivo:'Permuta'},cli:{nombre:'',tel:''},fotos:[],h:[],ck:{},cko:{},voz:'',toma:{infoauto:'',ajuste:''},veredicto:'',conclusion:''}}
+const vdesc=p=>[p.v.marca,p.v.modelo,p.v.version,p.v.anio].filter(Boolean).join(' ')||'Auto sin cargar';
+const conf=p=>p.h.filter(h=>h.ok===true);
+const totArr=p=>conf(p).reduce((a,h)=>a+(+h.costo||0),0);
+const sevRank={leve:1,media:2,grave:3};
+function zonaSev(p){const m={};for(const h of conf(p)){const r=sevRank[h.sev]||1;if(!m[h.zona]||r>sevRank[m[h.zona]])m[h.zona]=h.sev}return m}
+function toma(p){const P=parseN(p.toma.infoauto);const km=parseN(p.v.km);if(!P)return null;
+ const pct=P<=15e6?25:P<=50e6?20:15;const base=P*(1-pct/100);
+ const kp=km>240000?4:km>150000?3:km>100000?2:km>=50000?1:0;const kmd=P*kp/100;
+ const arr=totArr(p);const aj=(String(p.toma.ajuste).trim().startsWith('-')?-1:1)*parseN(p.toma.ajuste);
+ return{P,pct,base,kp,kmd,arr,aj,final:base-kmd-arr+aj}}
+function sugerirVeredicto(p){const a=+p.v.anio;if(a&&a<2010&&p.v.motivo!=='Compra directa')return'no';const P=parseN(p.toma.infoauto);if(conf(p).some(h=>h.sev==='grave')||(P&&totArr(p)>P*.15))return'reventa';return'apto'}
+const VER={apto:['apto','Apto para toma'],reventa:['rep','Reventa'],no:['no','No se recomienda toma']};
+const verK=p=>{const k=p.veredicto==='rep'?'reventa':p.veredicto;return VER[k]?k:sugerirVeredicto(p)};
+
+/* guardado */
+let saveT,saving=false,dirty=false;
+function touch(){if(!S.cur)return;S.cur.actualizado=Date.now();const i=S.list.findIndex(x=>x.id===S.cur.id);if(i<0)S.list.unshift(S.cur);else S.list[i]=S.cur;clearTimeout(saveT);saveT=setTimeout(flush,700);paintAside()}
+async function flush(){if(!S.cur)return;if(saving){dirty=true;return}saving=true;const p=JSON.parse(JSON.stringify(S.cur));
+ try{if(S.db)await S.db.doc('peritajes/'+p.id).set(p);else localSave()}catch(e){console.warn(e);localSave();toast('No se pudo guardar en la nube, quedó en este equipo')}
+ saving=false;if(dirty){dirty=false;flush()}}
+function localSave(){LS.set('per_local',S.list)}
+
+/* ---------- vistas ---------- */
+function go(view){S.view=view;render();window.scrollTo({top:0})}
+function render(){if(S.view==='ed'&&S.cur)renderEd();else renderList()}
+
+function fotoURL(f){return f?.asset?'/_blob/'+f.asset:(S.blobs[f?.id]?.url||f?.data||'')}
+
+function renderList(){
+ const q=S.q.toLowerCase();
+ let L=S.list.filter(p=>(S.filt==='todos'||p.estado===S.filt)&&(!q||[vdesc(p),p.v.dominio,p.cli.nombre,p.perito].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.actualizado-a.actualizado);
+ const n=S.list.length,nb=S.list.filter(p=>p.estado==='borrador').length;
+ $('#app').innerHTML=`<div class="lhead"><div><h2>Peritajes</h2><p class="mute small">${n?`${n} peritaje${n>1?'s':''} · ${nb} en curso`:'Todavía no hay peritajes cargados'}</p></div>
+  <button class="btn go" id="nuevo">${ic('plus')}Nuevo peritaje</button></div>
+ ${!S.online?`<p class="warn">Modo local: los peritajes se guardan solo en este equipo hasta que la app se conecte.</p>`:''}
+ <div class="tools"><div class="srch">${ic('search')}<input class="inp" id="q" placeholder="Buscar por patente, auto, cliente o perito" value="${esc(S.q)}"></div>
+ <div class="seg" id="filt">${['todos','borrador','terminado'].map(f=>`<button data-f="${f}" class="${S.filt===f?'on':''}">${f==='todos'?'Todos':f==='borrador'?'En curso':'Terminados'}</button>`).join('')}</div></div>
+ <div class="rows">${L.map(p=>{const f=p.fotos.find(x=>x.slot==='frente')||p.fotos[0];const t=toma(p);return`<button class="row" data-id="${esc(p.id)}">
+  <span class="thumb" style="${f?`background-image:url('${esc(fotoURL(f))}')`:''}">${f?'':ic('car')}</span>
+  <span><h4>${p.v.dominio?`<span class="dom">${esc(p.v.dominio.toUpperCase())}</span>`:''}${esc(vdesc(p))}</h4>
+  <span class="m">${esc(p.cli.nombre||'Sin cliente')} · ${esc(p.v.motivo)} · ${fdate(p.creado)} · ${esc(p.perito)}</span></span>
+  <span class="rr num"><span class="mute">Arreglos</span><b>${money(totArr(p))}</b>${t?`<span class="mute">Oferta ${money(t.final)}</span>`:''}<span class="st ${p.estado}">${p.estado==='terminado'?'Terminado':'En curso'}</span></span></button>`}).join('')}</div>
+ ${!L.length?`<div class="empty card"><img src="icono.png" alt=""><h3 style="margin-top:12px">${n?'Nada coincide con la búsqueda':'Arrancá tu primer peritaje'}</h3><p class="mute small">Cargá el auto, sacá las fotos guiadas y dejá que la IA marque los daños.</p></div>`:''}`;
+ $('#nuevo').onclick=()=>{S.cotSt=null;S.cotV={};S.cur=nuevo();S.step=0;touch();go('ed')};
+ $('#q').oninput=e=>{S.q=e.target.value;const pos=e.target.selectionStart;renderList();const i=$('#q');i.focus();i.setSelectionRange(pos,pos)};
+ $('#filt').onclick=e=>{const b=e.target.closest('button');if(b){S.filt=b.dataset.f;renderList()}};
+ $$('.row').forEach(r=>r.onclick=()=>{S.cur=S.list.find(p=>p.id===r.dataset.id);S.step=0;S.cotSt=null;S.cotV={};go('ed')});
+}
+
+const STEPS=['Auto','Fotos','Voz','Hallazgos','Checklist','Toma','Informe'];
+function stepDone(p,i){return[p.v.marca&&p.v.modelo&&p.v.anio,p.fotos.length>=4,!!p.voz,p.h.length&&!p.h.some(h=>h.ok==null),Object.keys(p.ck).length>=10,!!parseN(p.toma.infoauto),p.estado==='terminado'][i]}
+
+function renderEd(){const p=S.cur;
+ $('#app').innerHTML=`<div class="etop"><button class="btn ghost" id="volver" aria-label="Volver a la lista">${ic('back')}Peritajes</button>
+  <h2 id="etit">${esc(vdesc(p))}</h2></div>
+ <nav class="steps" id="steps">${STEPS.map((s,i)=>`<button data-i="${i}" class="${i===S.step?'on':''} ${stepDone(p,i)?'done':''}"><i>${stepDone(p,i)&&i!==S.step?'✓':i+1}</i>${s}</button>`).join('')}</nav>
+ <div class="ed"><section id="pane"></section>
+ <aside class="aside"><div class="card mapcard"><h3>Mapa de daños</h3><div id="amap"></div></div><div class="card sumcard" id="asum"></div></aside></div>
+ <div class="bbar" id="bbar"></div>`;
+ $('#volver').onclick=()=>{flush();S.cur=null;go('lista')};
+ $('#steps').onclick=e=>{const b=e.target.closest('button');if(b){S.step=+b.dataset.i;renderEd();window.scrollTo({top:0})}};
+ [paneAuto,paneFotos,paneVoz,paneHall,paneCheck,paneToma,paneInforme][S.step]($('#pane'));
+ paintAside();
+ $('#steps .on')?.scrollIntoView({inline:'center',block:'nearest'});
+}
+function navBtns(){return`<div class="nav">${S.step>0?`<button class="btn" data-nav="-1">${ic('back')}${STEPS[S.step-1]}</button>`:'<span></span>'}${S.step<STEPS.length-1?`<button class="btn pri" data-nav="1">${STEPS[S.step+1]}${ic('next')}</button>`:''}</div>`}
+function bindNav(el){$$('[data-nav]',el).forEach(b=>b.onclick=()=>{S.step+=+b.dataset.nav;renderEd();window.scrollTo({top:0})})}
+
+function carSVG(p,cls='carmap'){const zs=zonaSev(p);const c=k=>zs[k]||'';
+ const Z=(k,d,extra='z')=>`<path class="${extra} ${c(k)}" data-z="${k}" d="${d}"><title>${ZONAS[k]}</title></path>`;
+ return`<svg class="${cls}" viewBox="0 0 220 440" role="img" aria-label="Mapa de daños del auto visto desde arriba">
+ ${[['neumaticos','M14 82h16v56H14z'],['neumaticos','M190 82h16v56h-16z'],['neumaticos','M14 310h16v56H14z'],['neumaticos','M190 310h16v56h-16z']].map(([k,d])=>`<path class="wh ${c(k)}" data-z="${k}" d="${d}" rx="4"><title>${ZONAS[k]}</title></path>`).join('')}
+ ${Z('paragolpes_del','M48 14 Q110 2 172 14 L182 46 H38 Z')}
+ ${Z('capot','M62 50 H158 L162 132 H58 Z')}
+ ${Z('parabrisas','M60 136 H160 L152 172 H68 Z','glass')}
+ ${Z('techo','M70 176 H150 V276 H70 Z')}
+ ${Z('luneta','M68 280 H152 L158 308 H62 Z','glass')}
+ ${Z('baul','M58 312 H162 L164 388 H56 Z')}
+ ${Z('paragolpes_tras','M38 392 H182 L174 424 Q110 434 46 424 Z')}
+ ${Z('guardabarro_del_izq','M34 50 H56 L54 140 H32 Z')}${Z('puerta_del_izq','M32 144 H64 V228 H32 Z')}${Z('puerta_tras_izq','M32 232 H64 V306 H32 Z')}${Z('guardabarro_tras_izq','M32 310 H54 L56 388 H34 Z')}
+ ${Z('guardabarro_del_der','M164 50 H186 L188 140 H166 Z')}${Z('puerta_del_der','M156 144 H188 V228 H156 Z')}${Z('puerta_tras_der','M156 232 H188 V306 H156 Z')}${Z('guardabarro_tras_der','M166 310 H188 L186 388 H164 Z')}
+ <text x="110" y="226" text-anchor="middle">TECHO</text><text x="110" y="96" text-anchor="middle">FRENTE</text><text x="110" y="354" text-anchor="middle">BAÚL</text></svg>`}
+function mapBlock(p){const zs=zonaSev(p);const others=Object.keys(zs).filter(k=>!MAPZ.includes(k));
+ return carSVG(p)+`<div class="legend"><span style="--c:#f5cf55">Leve</span><span style="--c:#f3a04f">Media</span><span style="--c:#ef8a80">Grave</span></div>
+ ${others.length?`<div class="otherz">${others.map(k=>`<span class="sev ${zs[k]}">${esc(ZONAS[k]||k)}</span>`).join('')}</div>`:''}`}
+function paintAside(){const p=S.cur;if(!p||!$('#asum'))return;
+ $('#amap').innerHTML=mapBlock(p);
+ $$('#amap [data-z]').forEach(z=>z.onclick=()=>{S.step=3;S.addZona=z.dataset.z;renderEd()});
+ const t=toma(p),n=conf(p).length,pend=p.h.filter(h=>h.ok==null).length;
+ $('#asum').innerHTML=`<div class="sumrow"><span class="mute">Hallazgos confirmados</span><b class="num">${n}</b></div>
+ ${pend?`<div class="sumrow"><span class="mute">Por revisar de la IA</span><b class="num" style="color:var(--azulTxt)">${pend}</b></div>`:''}
+ <div><span class="mute small">Total arreglos</span><div class="big num">${money(totArr(p))}</div></div>
+ <div><span class="mute small">Oferta de toma</span><div class="big num" style="color:var(--azulTxt)">${t?money(t.final):'—'}</div>${t?'':'<span class="mute small">Cargá el precio InfoAuto en Toma</span>'}</div>`;
+ $('#bbar').innerHTML=`<div><span>Arreglos</span><b class="num">${money(totArr(p))}</b></div><div><span>Oferta</span><b class="num">${t?money(t.final):'—'}</b></div><div><span>Por revisar</span><b class="num">${pend}</b></div>`;
+ const e=$('#etit');if(e)e.textContent=vdesc(p);
+}
+
+/* ---------- paso 1: auto ---------- */
+function paneAuto(el){const p=S.cur,v=p.v;
+ const F=(k,l,ph='',o={})=>`<label class="f">${l}<input class="inp" data-k="${k}" value="${esc(k.startsWith('cli.')?p.cli[k.slice(4)]:v[k])}" placeholder="${ph}" ${o.num?'inputmode="numeric"':''} ${o.up?'style="text-transform:uppercase"':''}></label>`;
+ el.innerHTML=`<div class="card pane"><h3>Datos del vehículo</h3>
+ <div class="grid2">${F('marca','Marca','Peugeot')}${F('modelo','Modelo','208')}${F('version','Versión','Allure 1.6')}${F('anio','Año','2017',{num:1})}${F('dominio','Patente','AB123CD',{up:1})}${F('km','Kilometraje','85.000',{num:1})}${F('color','Color','Gris')}
+ <label class="f">Combustible<select class="inp" data-k="combustible">${['Nafta','Diésel','GNC','Híbrido','Eléctrico'].map(o=>`<option ${v.combustible===o?'selected':''}>${o}</option>`).join('')}</select></label>
+ <label class="f">Caja<select class="inp" data-k="caja">${['Manual','Automática'].map(o=>`<option ${v.caja===o?'selected':''}>${o}</option>`).join('')}</select></label>
+ ${F('vin','N.º de chasis (VIN)','')}</div>
+ <h3 style="margin-top:20px">Motivo del peritaje</h3><div class="chips" id="mot">${MOTIVOS.map(m=>`<button class="chip ${v.motivo===m?'on':''}">${m}</button>`).join('')}</div>
+ <div id="anioW"></div>
+ <h3 style="margin-top:20px">Cliente</h3><div class="grid2">${F('cli.nombre','Nombre','')}${F('cli.tel','Teléfono','',{num:1})}</div>
+ <p class="note" style="margin-top:16px">Perito: <b>${esc(p.perito)}</b> · ${fdate(p.creado)}</p>
+ ${navBtns()}</div>`;
+ const aw=()=>{const a=+v.anio;$('#anioW').innerHTML=a&&a<2010&&v.motivo!=='Compra directa'?`<p class="warn" style="margin-top:12px">Ojo: para permuta y consignación Tutu toma solo autos 2010 en adelante.</p>`:''};aw();
+ $$('[data-k]',el).forEach(i=>i.addEventListener('input',()=>{const k=i.dataset.k;let val=i.value;if(k==='km'){val=fmtN(parseN(val));i.value=val}if(k==='dominio')val=val.toUpperCase();
+  if(k.startsWith('cli.'))p.cli[k.slice(4)]=val;else v[k]=val;if(['marca','modelo','version','anio'].includes(k)&&p.toma.q){p.toma.q='';p.toma.infoauto='';p.toma.version='';S.cotSt=null;S.cotV={}}if(k==='anio')aw();touch()}));
+ $('#mot').onclick=e=>{const b=e.target.closest('button');if(!b)return;v.motivo=b.textContent;$$('#mot .chip').forEach(c=>c.classList.toggle('on',c===b));aw();touch()};
+ bindNav(el)}
+
+/* ---------- paso 2: fotos ---------- */
+async function shrink(file,max=1600,q=.82){const url=URL.createObjectURL(file);const img=new Image();img.src=url;await img.decode();const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);return await new Promise(r=>c.toBlob(r,'image/jpeg',q))}
+const b2d=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)});
+async function addFoto(slot,file){const p=S.cur;let blob;try{blob=await shrink(file)}catch{toast('No pude leer esa imagen');return}
+ const f={id:uid(),slot,t:Date.now()};S.blobs[f.id]={blob,url:URL.createObjectURL(blob)};
+ if(!MULTI.includes(slot)){const old=p.fotos.find(x=>x.slot===slot);if(old){p.fotos=p.fotos.filter(x=>x!==old);p.h=p.h.filter(h=>h.foto!==old.id||h.ok===true)}}
+ p.fotos.push(f);touch();renderFotos();
+ if(S.assets){try{const r=await S.assets.upload(blob);f.asset=r.id;touch()}catch(e){console.warn(e);f.data=await b2d(await shrink(file,700,.6));touch();toast('La foto quedó guardada en baja calidad')}}
+ else{f.data=await b2d(await shrink(file,700,.6));touch()}
+ if(S.sample&&S.autoIA)analizar(f)}
+async function blobOf(f){if(S.blobs[f.id]?.blob)return S.blobs[f.id].blob;const r=await fetch(fotoURL(f));return await r.blob()}
+function paneFotos(el){el.innerHTML=`<div class="card pane"><h3>Fotos guiadas</h3>
+ <p class="mute small" style="margin-top:-4px">Sacá cada toma con el auto entero en cuadro y buena luz. La IA revisa cada foto y propone los daños que ve; vos los confirmás o descartás en Hallazgos.</p>
+ <div class="fbar">${S.sample?`<button class="btn pri" id="anAll">${ic('spark')}Analizar fotos pendientes</button>
+ <label class="chip" style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="autoIA" ${S.autoIA?'checked':''}> Analizar al subir</label>`:'<p class="note">La detección con IA no está disponible en esta vista. Podés cargar fotos y hallazgos a mano.</p>'}
+ <label class="btn" style="cursor:pointer">${ic('image')}Subir varias<input type="file" accept="image/*" multiple id="multi" hidden></label></div>
+ <div class="slots" id="slots"></div>
+ <h3 style="margin-top:24px">Fotos del escáner</h3>
+ <p class="mute small" style="margin-top:-4px">Sacale foto a la pantalla del escáner con los códigos de falla. La IA lee cada código, explica qué es y estima el arreglo. Podés subir todas las pantallas que haga falta.</p>
+ <div class="slots" id="scan"></div>${navBtns()}</div>`;
+ renderFotos();
+ $('#multi').onchange=async e=>{const fs=[...e.target.files];for(const file of fs){const libre=SLOTS.find(s=>!MULTI.includes(s[0])&&!S.cur.fotos.some(f=>f.slot===s[0]));await addFoto(libre?libre[0]:'extra',file)}e.target.value=''};
+ $('#anAll')&&($('#anAll').onclick=async()=>{const pend=S.cur.fotos.filter(f=>!f.ia||f.ia.st==='err');if(!pend.length){toast('Todas las fotos ya están analizadas');return}for(const f of pend)await analizar(f)});
+ $('#autoIA')&&($('#autoIA').onchange=e=>{S.autoIA=e.target.checked});
+ bindNav(el)}
+function renderFotos(){const box=$('#slots');if(!box)return;const p=S.cur;
+ const extras=p.fotos.filter(f=>f.slot==='extra');
+ const cell=(key,lab,hint,f)=>{if(!f)return`<div class="slot"><div><div class="lab">${lab}</div><div class="hint">${hint}</div><div class="acts">
+  <label title="Sacar foto">${ic('camera')}<input type="file" accept="image/*" capture="environment" data-slot="${key}"></label>
+  <label title="Elegir de la galería">${ic('image')}<input type="file" accept="image/*" data-slot="${key}"></label></div></div></div>`;
+  const ia=f.ia;const nh=p.h.filter(h=>h.foto===f.id&&h.ok!==false).length;
+  const bd=!ia?'':ia.st==='run'?`<span class="badge"><span class="spin"></span>Analizando</span>`:ia.st==='err'?`<span class="badge dmg">Error IA</span>`:nh?`<span class="badge dmg">${nh} ${key==='escaner'?'código':'daño'}${nh>1?'s':''}</span>`:`<span class="badge ok">${ic('check')}${key==='escaner'?'Sin códigos':'Sin daños'}</span>`;
+  return`<div class="slot has"><img src="${esc(fotoURL(f))}" alt="${esc(lab)}" loading="lazy">${bd}<div class="ov"><b>${esc(lab)}</b>
+  ${S.sample&&(!ia||ia.st!=='run')?`<button data-an="${f.id}" title="Analizar con IA" aria-label="Analizar con IA">${ic('spark')}</button>`:''}
+  <button data-del="${f.id}" title="Quitar foto" aria-label="Quitar foto">${ic('trash')}</button></div></div>`};
+ box.innerHTML=SLOTS.filter(s=>!MULTI.includes(s[0])).map(([k,l,h])=>cell(k,l,h,p.fotos.find(f=>f.slot===k))).join('')+extras.map(f=>cell('extra','Detalle extra','',f)).join('')+cell('extra','Detalle extra','Agregá todos los que quieras',null);
+ const sc=$('#scan');if(sc)sc.innerHTML=p.fotos.filter(f=>f.slot==='escaner').map((f,i)=>cell('escaner','Escáner '+(i+1),'',f)).join('')+cell('escaner','Pantalla del escáner','Códigos de falla, uno o varios',null);
+ $$('#slots input[data-slot],#scan input[data-slot]').forEach(i=>i.onchange=e=>{const fl=e.target.files[0];if(fl)addFoto(i.dataset.slot,fl)});
+ $$('#slots [data-an],#scan [data-an]').forEach(b=>b.onclick=()=>analizar(p.fotos.find(f=>f.id===b.dataset.an)));
+ $$('#slots [data-del],#scan [data-del]').forEach(b=>b.onclick=()=>{if(b.dataset.sure){const id=b.dataset.del;p.fotos=p.fotos.filter(f=>f.id!==id);p.h=p.h.filter(h=>h.foto!==id||h.ok===true);touch();renderFotos()}else{b.dataset.sure=1;b.innerHTML='¿Sí?';b.style.minWidth='48px';b.style.background='#b22c21';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.innerHTML=ic('trash');b.style.background=''}},2500)}});
+}
+
+/* IA */
+function refs(){const r=[];if(S.precios.pano)r.push(`un paño de chapa y pintura cuesta aprox. ${money(parseN(S.precios.pano))}`);if(S.precios.hora)r.push(`la hora de mecánica cuesta aprox. ${money(parseN(S.precios.hora))}`);return r.length?` (referencia del taller: ${r.join('; ')})`:''}
+const JSONH=`{"zona": una de [${Object.keys(ZONAS).join(', ')}], "tipo": "rayón | abolladura | golpe | óxido | pintura distinta / repintado | pieza desalineada | rotura | desgaste | testigo encendido | pérdida | otro", "sev": "leve | media | grave", "desc": "frase corta y concreta de lo que se ve", "accion": "qué hay que hacer: pulido, retoque, chapa y pintura, reemplazo, alineación, etc.", "costo": número en pesos argentinos}`;
+async function analizar(f){if(!S.sample||!f)return;const p=S.cur;f.ia={st:'run'};renderFotos();
+ try{const blob=await blobOf(f);const lim=await S.sample.limits?.();if(lim&&!lim.images)throw{code:'no_images',message:'Esta vista no permite enviar imágenes a la IA'};
+  const prompt=f.slot==='escaner'?`Sos técnico de diagnóstico automotor de una concesionaria de Córdoba, Argentina. La foto es la pantalla de un escáner OBD conectado a un ${vdesc(p)}.
+Leé cada código de falla que se vea (DTC, por ejemplo P0301, P0420, U0100, C0035, B0001) con su descripción y su estado si aparece (actual / confirmado, pendiente, permanente o histórico). No inventes códigos: si la pantalla no se lee bien o no hay códigos, decilo en "resumen" y no agregues hallazgos.
+Por cada código armá un hallazgo con zona "escaner", tipo = el código (ej. "P0301"), desc = qué significa en castellano simple y la causa más probable, accion = qué hay que revisar o reparar, sev = "leve" si es histórico o pendiente sin síntomas, "grave" si compromete motor, caja, frenos, ABS o airbag, y "media" en los demás casos. Estimá el costo de diagnóstico y reparación en pesos argentinos a valores actuales de taller de Córdoba${refs()}.
+Si la pantalla muestra el kilometraje, informalo.
+Respondé SOLO con JSON: {"resumen": "una oración", "km": número o null, "hallazgos": [${JSONH}]}`:`Sos perito de autos usados de una concesionaria de Córdoba, Argentina. Revisás la foto "${SLOTL[f.slot]||'detalle'}" de un ${vdesc(p)}${p.v.color?', color '+p.v.color:''}.
+Detectá SOLO anomalías que realmente se vean: rayones, abolladuras, golpes, óxido, diferencias de tono o repintados, paños desalineados o luces de paño desparejas, roturas de ópticas, vidrios o espejos, llantas raspadas, desgaste de neumáticos, desgaste o roturas de tapizado y volante, testigos encendidos en el tablero, pérdidas o suciedad de aceite en el motor. No inventes daños: si la foto no deja ver bien, decilo en "resumen" y no agregues hallazgos. Si se ve el odómetro, leé el kilometraje.
+Para cada hallazgo estimá el costo de reparación en pesos argentinos a valores actuales de taller de Córdoba${refs()}.
+Respondé SOLO con JSON: {"resumen": "una oración", "km": número o null, "hallazgos": [${JSONH}]}`;
+  const r=await S.sample.json(prompt,{images:[blob],modelTier:'default'});
+  const hs=Array.isArray(r?.hallazgos)?r.hallazgos:[];
+  for(const h of hs)p.h.push(mkH(h,'ia',f.id,null));
+  if(r?.km&&!p.v.km){p.v.km=fmtN(r.km)}
+  f.ia={st:'ok',res:String(r?.resumen||'')};touch();toast(hs.length?`IA: ${hs.length} posible${hs.length>1?'s':''} daño${hs.length>1?'s':''} en ${SLOTL[f.slot]||'la foto'}`:`IA: sin daños visibles en ${SLOTL[f.slot]||'la foto'}`)}
+ catch(e){console.warn(e);f.ia={st:'err',msg:e?.message||''};touch();toast(e?.code==='rate_limited'?'La IA está ocupada, probá en un minuto':e?.code==='not_granted'?'Sin permiso para usar la IA':('No se pudo analizar: '+(e?.message||'error')))}
+ if($('#slots'))renderFotos();if(S.step===3)renderEd()}
+function mkH(h,org,foto,ok){const z=ZONAS[h.zona]?h.zona:'otro';const sev=['leve','media','grave'].includes(h.sev)?h.sev:'media';const c=Math.max(0,Math.round(+h.costo||0));
+ return{id:uid(),zona:z,tipo:String(h.tipo||'').slice(0,60),sev,desc:String(h.desc||'').slice(0,240),accion:String(h.accion||'').slice(0,160),costo:c,costoIA:org==='manual'?null:c,org,foto:foto||null,ok}}
+
+/* ---------- paso 3: voz ---------- */
+function paneVoz(el){const p=S.cur;el.innerHTML=`<div class="card pane"><h3>Describí el auto con tu voz</h3>
+ <p class="mute small" style="margin-top:-4px">Caminá alrededor del auto y contá lo que ves y escuchás: golpes, ruidos, pérdidas, cómo anda la caja, qué le falta. Después la IA lo ordena en hallazgos con costo.</p>
+ ${S.dict?`<div class="mic"><button class="micb ${S.listening?'on':''}" id="micb" aria-label="${S.listening?'Detener':'Empezar a dictar'}">${ic(S.listening?'stop':'mic')}</button><b id="micl">${S.listening?'Escuchando… tocá para terminar':'Tocá para dictar'}</b><div class="live" id="live"></div></div>`:`<p class="note">El dictado de la app funciona en Chrome y en la app de escritorio. En el celular podés usar el micrófono del teclado para dictar acá abajo.</p>`}
+ <label class="f" style="margin-top:8px">Descripción del perito<textarea class="inp" id="voz" placeholder="Ej.: rayón profundo en la puerta trasera derecha, paragolpes delantero con pintura distinta, embrague alto, cubiertas delanteras al 30 %, le falta el duplicado de llave…">${esc(p.voz)}</textarea></label>
+ <div class="fbar" style="margin-top:12px">${S.sample?`<button class="btn pri" id="ordenar">${ic('spark')}Pasar a hallazgos con IA</button>`:''}<span class="mute small" id="vst"></span></div>
+ ${navBtns()}</div>`;
+ const ta=$('#voz');ta.oninput=()=>{p.voz=ta.value;touch()};
+ if(S.dict)$('#micb').onclick=micToggle;
+ $('#ordenar')&&($('#ordenar').onclick=ordenarVoz);
+ bindNav(el)}
+function micToggle(){const d=S.dict;if(!d)return;
+ if(S.listening){d.stop().catch(()=>{});return}
+ d.start().catch(e=>{toast(e?.code==='not_granted'?'Sin permiso de micrófono: podés escribir':'No se pudo iniciar el dictado')})}
+function wireDict(){const d=S.dict;
+ d.onPartial(({text})=>{const l=$('#live');if(l)l.textContent=text});
+ d.onFinal(({text})=>{if(!S.cur||!text)return;const p=S.cur;p.voz=(p.voz?p.voz.replace(/\s*$/,'')+(/[.!?]$/.test(p.voz.trim())?' ':'. '):'')+text.trim();touch();const ta=$('#voz');if(ta){ta.value=p.voz;ta.scrollTop=ta.scrollHeight}const l=$('#live');if(l)l.textContent=''});
+ d.onState(({state})=>{S.listening=state==='listening';const b=$('#micb');if(b){b.classList.toggle('on',S.listening);b.innerHTML=ic(S.listening?'stop':'mic');b.setAttribute('aria-label',S.listening?'Detener':'Empezar a dictar');$('#micl').textContent=S.listening?'Escuchando… tocá para terminar':'Tocá para dictar'}})}
+async function ordenarVoz(){const p=S.cur;if(!p.voz.trim()){toast('Primero dictá o escribí la descripción');return}
+ const b=$('#ordenar');b.disabled=true;b.innerHTML='<span class="spin" style="border-color:rgba(255,255,255,.4);border-top-color:#fff"></span>Ordenando…';
+ try{const ckKeys=CHECK.flatMap(g=>g[1].map(i=>i[0]));
+  const r=await S.sample.json(`Sos perito de autos usados en Córdoba, Argentina. Este es el relato dictado por el perito sobre un ${vdesc(p)}:
+"""${p.voz}"""
+Convertilo en datos. Cada problema mencionado es un hallazgo (no inventes ninguno). Estimá el costo de reparación en pesos argentinos a valores actuales de taller de Córdoba${refs()}; si el perito dijo un precio, usá ese.
+También, si el relato lo dice, completá datos del auto y el estado de ítems de checklist (claves: ${ckKeys.join(', ')}; valor "ok", "obs" o "mal").
+Respondé SOLO JSON: {"hallazgos":[${JSONH}], "datos":{"km":número o null,"color":texto o null,"version":texto o null}, "checklist":{"clave":"ok|obs|mal"}}`,{modelTier:'default'});
+  const hs=Array.isArray(r?.hallazgos)?r.hallazgos:[];hs.forEach(h=>p.h.push(mkH(h,'voz',null,true)));
+  const d=r?.datos||{};if(d.km&&!p.v.km)p.v.km=fmtN(d.km);if(d.color&&!p.v.color)p.v.color=String(d.color);if(d.version&&!p.v.version)p.v.version=String(d.version);
+  for(const[k,v]of Object.entries(r?.checklist||{}))if(ckKeys.includes(k)&&['ok','obs','mal'].includes(v))p.ck[k]=v;
+  touch();toast(`Listo: ${hs.length} hallazgo${hs.length===1?'':'s'} agregado${hs.length===1?'':'s'}`);S.step=3;renderEd()}
+ catch(e){console.warn(e);toast(e?.code==='rate_limited'?'La IA está ocupada, probá en un minuto':'No se pudo ordenar el relato');b.disabled=false;b.innerHTML=ic('spark')+'Pasar a hallazgos con IA'}}
+
+/* ---------- paso 4: hallazgos ---------- */
+function paneHall(el){const p=S.cur;const pend=p.h.filter(h=>h.ok==null),ok=conf(p),no=p.h.filter(h=>h.ok===false);
+ const zsel=S.addZona||'';S.addZona='';
+ const card=h=>{const f=p.fotos.find(x=>x.id===h.foto);return`<div class="h ${h.ok==null?'pend':''}" data-h="${h.id}">
+  <div class="ph" style="${f?`background-image:url('${esc(fotoURL(f))}')`:''}">${f?'':ic(h.org==='voz'?'mic':'wrench')}</div>
+  <div><div class="top"><span class="sev ${h.sev}">${h.sev==='leve'?'Leve':h.sev==='media'?'Media':'Grave'}</span><b>${esc(ZONAS[h.zona]||h.zona)}</b>${h.tipo?`<span class="mute small">· ${esc(h.tipo)}</span>`:''}<span class="org">${h.org==='ia'?'IA foto':h.org==='voz'?'Voz':h.org==='check'?'Checklist':'Manual'}</span></div>
+  ${h.desc?`<p>${esc(h.desc)}</p>`:''}${h.accion?`<p class="mute">Arreglo: ${esc(h.accion)}</p>`:''}
+  <div class="ctl"><span class="cost">$<input inputmode="numeric" data-c="${h.id}" value="${fmtN(h.costo)}" aria-label="Costo del arreglo"></span>
+  ${h.costoIA!=null&&h.costoIA!==h.costo?`<span class="iasug">IA sugirió ${money(h.costoIA)}</span>`:h.costoIA!=null?`<span class="iasug">Costo sugerido por IA</span>`:''}
+  <select class="inp" data-s="${h.id}" style="width:auto;min-height:40px" aria-label="Severidad">${['leve','media','grave'].map(s=>`<option value="${s}" ${h.sev===s?'selected':''}>${s[0].toUpperCase()+s.slice(1)}</option>`).join('')}</select>
+  ${h.ok==null?`<button class="btn sm go" data-ok="${h.id}">${ic('check')}Confirmar</button><button class="btn sm" data-no="${h.id}">${ic('x')}Descartar</button>`:h.ok===false?`<button class="btn sm" data-ok="${h.id}">Recuperar</button>`:`<button class="btn sm ghost" data-rm="${h.id}" aria-label="Borrar hallazgo">${ic('trash')}</button>`}</div></div></div>`};
+ el.innerHTML=`<div class="card pane">
+ ${pend.length?`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">La IA encontró ${pend.length} posible${pend.length>1?'s':''} daño${pend.length>1?'s':''}</h3><button class="btn sm" id="okAll">${ic('check')}Confirmar todos</button></div>
+ <p class="mute small">Revisá cada uno contra la foto: confirmá lo real, corregí el costo y descartá lo que no es.</p><div class="hl" style="margin-bottom:22px">${pend.map(card).join('')}</div>`:''}
+ <h3>Arreglos confirmados <span class="mute num">· ${money(totArr(p))}</span></h3>
+ ${ok.length?`<div class="hl">${ok.map(card).join('')}</div>`:`<p class="mute small">Todavía no hay arreglos confirmados. Analizá las fotos, dictá la descripción o agregalos a mano.</p>`}
+ <h3 style="margin-top:22px">Agregar arreglo a mano</h3>
+ <form class="hform" id="hf"><label class="f">Zona<select class="inp" name="zona">${Object.entries(ZONAS).map(([k,l])=>`<option value="${k}" ${k===zsel?'selected':''}>${l}</option>`).join('')}</select></label>
+ <label class="f">Qué tiene<input class="inp" name="desc" placeholder="Rayón en el borde" required></label>
+ <label class="f">Severidad<select class="inp" name="sev"><option value="leve">Leve</option><option value="media" selected>Media</option><option value="grave">Grave</option></select></label>
+ <label class="f">Costo $<input class="inp" name="costo" inputmode="numeric" placeholder="0"></label>
+ <button class="btn pri">${ic('plus')}Agregar</button></form>
+ ${no.length?`<details class="disc" style="margin-top:16px"><summary>Descartados (${no.length})</summary><div class="hl">${no.map(card).join('')}</div></details>`:''}
+ ${navBtns()}</div>`;
+ if(zsel)setTimeout(()=>$('#hf [name=desc]').focus(),50);
+ const H=id=>p.h.find(h=>h.id===id);
+ $$('[data-c]',el).forEach(i=>i.oninput=()=>{const h=H(i.dataset.c);h.costo=parseN(i.value);i.value=fmtN(h.costo);touch()});
+ $$('[data-s]',el).forEach(s=>s.onchange=()=>{H(s.dataset.s).sev=s.value;touch();renderEd()});
+ $$('[data-ok]',el).forEach(b=>b.onclick=()=>{H(b.dataset.ok).ok=true;touch();renderEd()});
+ $$('[data-no]',el).forEach(b=>b.onclick=()=>{H(b.dataset.no).ok=false;touch();renderEd()});
+ $$('[data-rm]',el).forEach(b=>b.onclick=()=>{p.h=p.h.filter(h=>h.id!==b.dataset.rm);touch();renderEd()});
+ $('#okAll')&&($('#okAll').onclick=()=>{pend.forEach(h=>h.ok=true);touch();renderEd()});
+ $('#hf').onsubmit=e=>{e.preventDefault();const fd=new FormData(e.target);p.h.push(mkH({zona:fd.get('zona'),desc:fd.get('desc'),sev:fd.get('sev'),costo:parseN(fd.get('costo'))},'manual',null,true));touch();renderEd()};
+ $('#hf [name=costo]').oninput=e=>e.target.value=fmtN(parseN(e.target.value));
+ bindNav(el)}
+
+/* ---------- paso 5: checklist ---------- */
+function paneCheck(el){const p=S.cur;el.innerHTML=`<div class="card pane"><h3>Checklist de revisión</h3><p class="mute small" style="margin-top:-4px">OK, Observación o Mal. Si algo está mal, agregale el arreglo con su costo y pasa directo al informe.</p>
+ ${CHECK.map(([g,items])=>`<div class="ckg"><h3 style="font-size:15px;color:var(--azulTxt)">${g}</h3>${items.map(([k,l])=>{const v=p.ck[k];const lk=p.h.find(h=>h.ck===k);return`<div class="ck"><span>${l}</span><div class="tri" role="group" aria-label="${l}">${[['ok','OK'],['obs','Obs.'],['mal','Mal']].map(([s,t])=>`<button class="${s} ${v===s?'on':''}" data-ck="${k}" data-v="${s}" aria-pressed="${v===s}">${t}</button>`).join('')}</div>
+ ${v&&v!=='ok'?`<div class="ckx"><input class="inp" data-cko="${k}" placeholder="Qué tiene" value="${esc(p.cko[k]||'')}">${lk?`<span class="sev ${lk.sev}">Arreglo ${money(lk.costo)}</span>`:`<button class="btn sm" data-cka="${k}" data-l="${esc(l)}">${ic('wrench')}Agregar arreglo</button>`}</div>`:''}</div>`}).join('')}</div>`).join('')}
+ ${navBtns()}</div>`;
+ $$('[data-ck]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.ck;p.ck[k]=p.ck[k]===b.dataset.v?undefined:b.dataset.v;if(!p.ck[k])delete p.ck[k];touch();const y=window.scrollY;renderEd();window.scrollTo({top:y})});
+ $$('[data-cko]',el).forEach(i=>i.oninput=()=>{p.cko[i.dataset.cko]=i.value;touch()});
+ $$('[data-cka]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.cka;const g=CHECK.find(g=>g[1].some(i=>i[0]===k))[0];const zona=g==='Mecánica'?(k==='tren'||k==='direccion'?'tren_inferior':'motor'):g==='Eléctrico y confort'?'electrico':g==='Interior'?'interior':g==='Neumáticos'?'neumaticos':'escaner';
+  const h=mkH({zona,desc:b.dataset.l+(p.cko[k]?': '+p.cko[k]:''),sev:p.ck[k]==='mal'?'media':'leve',costo:0},'manual',null,true);h.org='check';h.ck=k;p.h.push(h);touch();S.step=3;renderEd();setTimeout(()=>{const i=$(`[data-c="${h.id}"]`);i?.scrollIntoView({block:'center'});i?.focus()},60)});
+ bindNav(el)}
+
+/* ---------- paso 6: toma ---------- */
+const COTIZADOR='https://calculador-de-toma-production.up.railway.app/';
+function cotURL(p){const q=[p.v.marca,p.v.modelo,p.v.version,p.v.anio].filter(Boolean).join(' ');const u=new URLSearchParams();if(q)u.set('q',q);if(parseN(p.v.km))u.set('km',parseN(p.v.km));u.set('desde','peritaje');return COTIZADOR+'?'+u}
+function leerCotizador(txt){const lin=String(txt||'').split(/\n/).map(x=>x.trim()).filter(Boolean);const pi=lin.find(l=>/precio infoauto/i.test(l));if(!pi)return null;
+ const P=parseN(pi.split(':').slice(1).join(':'));if(!P)return null;const i=lin.findIndex(l=>/cotizaci[oó]n tutu/i.test(l));const version=i>=0?lin[i+1]||'':'';
+ const kml=lin.find(l=>/^kilometraje/i.test(l));const of=lin.find(l=>/oferta de toma/i.test(l));return{P,version,km:kml?parseN(kml):0,oferta:of?parseN(of.split(':').slice(1).join(':')):0}}
+function manualCot(p){return`${S.cot?`<p class="mute small"><a href="${esc(cotURL(p))}" target="_blank" rel="noopener">Abrir el cotizador</a>, elegí la versión, tocá Copiar para el peritaje y pegalo acá.</p>`:''}<label class="f" style="margin:12px 0 16px">Pegá el resumen del cotizador<textarea class="inp" id="pega" style="min-height:70px" placeholder="Cotización Tutu Automotores&#10;Peugeot 208 Allure 1.6 2017&#10;Precio InfoAuto: $ 13.700.000…"></textarea></label>`}
+const cotQ=p=>[p.v.marca,p.v.modelo,p.v.version,p.v.anio].filter(Boolean).join(' ');
+function paintCot(el,st){const box=$('#cotbox');if(!box)return;const p=S.cur;st=st||S.cotSt||{};S.cotSt=st;
+ const alt=(st.alternativas||[]).slice(0,8);
+ const altH=alt.length?`<div style="flex-basis:100%"><span class="mute small">¿No es esa versión? Elegí otra:</span><div class="chips" style="margin-top:6px">${alt.map(v=>`<button class="chip" data-codia="${esc(v.codia)}">${esc(v.nombre||v.descripcion)} <span class="mute">${esc(v.desde)}–${esc(v.hasta)}</span></button>`).join('')}</div></div>`:'';
+ let body;
+ if(st.run)body=`<div><b>Buscando en InfoAuto…</b><span class="mute small">${esc(st.q||cotQ(p))}</span></div><span class="spin" style="border-color:var(--line);border-top-color:var(--azul);width:22px;height:22px"></span>`;
+ else if(st.consulta)body=`<div><b>${esc(st.version?.nombre||'Versión encontrada')}</b><span class="mute small">Esta versión todavía no fue consultada en Nexo. Ver el precio gasta <b>1 consulta</b> y trae todos los años.</span></div><button class="btn pri" id="gastar">${ic('search')}Consultar (1 consulta)</button>${altH}`;
+ else if(st.error)body=`<div><b>No pude traer el precio</b><span class="mute small">${esc(st.error)}</span></div><button class="btn" id="recot">${ic('search')}Reintentar</button>${altH}`;
+ else if(st.ok)body=`<div><b>Precio InfoAuto cargado: ${money(parseN(p.toma.infoauto))}</b><span class="mute small">${esc(p.toma.version||'')}${st.gasto?' · se gastó 1 consulta':''}</span></div><button class="btn" id="recot">${ic('search')}Volver a cotizar</button>${altH}`;
+ else body=`<div><b>Precio InfoAuto automático</b><span class="mute small">${cotQ(p)?`Busca ${esc(cotQ(p))} en InfoAuto Nexo con los datos del paso Auto.`:'Cargá marca, modelo, versión y año en el paso Auto.'}</span></div><button class="btn pri" id="recot" ${p.v.marca&&p.v.modelo&&p.v.anio?'':'disabled'}>${ic('search')}Traer precio de InfoAuto</button>`;
+ box.innerHTML=body;
+ $('#recot')&&($('#recot').onclick=()=>cotizarAuto(el,{}));
+ $('#gastar')&&($('#gastar').onclick=()=>cotizarAuto(el,{codia:st.codia,gastarConsulta:true}));
+ $$('[data-codia]',box).forEach(b=>b.onclick=()=>cotizarAuto(el,{codia:b.dataset.codia}));
+}
+async function cotizarAuto(el,extra){const p=S.cur;if(!S.cot)return;const q=cotQ(p);
+ paintCot(el,{run:1,q,alternativas:S.cotSt?.alternativas});
+ try{const r=await S.cot.cotizar({marca:p.v.marca,modelo:p.v.modelo,version:p.v.version,anio:+p.v.anio||null,km:parseN(p.v.km),...extra});
+  p.toma.q=q;
+  S.cotV=S.cotV||{};[r.version,...(r.alternativas||[])].filter(Boolean).forEach(v=>S.cotV[String(v.codia)]=v);
+  const alt=Object.values(S.cotV).filter(v=>String(v.codia)!==String(r.codia));
+  if(r.necesitaConsulta){paintCot(el,{consulta:1,codia:r.codia,version:S.cotV[String(r.codia)],alternativas:alt});touch();return}
+  if(r.necesitaAnio){paintCot(el,{error:r.mensaje||'No hay precio para ese año en esta versión',alternativas:alt});touch();return}
+  const c=r.cotizacion;if(!c)throw new Error('El cotizador no devolvió precio');
+  p.toma.infoauto=fmtN(c.precioInfoauto);p.toma.codia=r.codia;
+  p.toma.version=[S.cotV[String(r.codia)]?.nombre||'',r.anio].filter(Boolean).join(' ');
+  touch();S.cotSt={ok:1,gasto:r.gastoConsulta,alternativas:alt};paneToma(el);toast('Precio InfoAuto: '+money(c.precioInfoauto))}
+ catch(e){paintCot(el,{error:e.message||'Error del cotizador',alternativas:S.cotSt?.alternativas});}
+}
+function paneToma(el){const p=S.cur;el.innerHTML=`<div class="card pane"><h3>Oferta de toma</h3>
+ <p class="mute small" style="margin-top:-4px">Precio de InfoAuto Nexo menos el descuento por rango y por kilómetros (las reglas del cotizador), y además el costo de los arreglos confirmados.</p>
+ ${S.cot?`<div class="cot" id="cotbox"></div>
+ <details style="margin:10px 0 16px"><summary class="mute" style="cursor:pointer;font-weight:700">Cargar a mano desde el cotizador</summary>${manualCot(p)}</details>`:`<div class="cot"><div><b>Cotizador InfoAuto</b><span class="mute small">Abre el cotizador con los datos del auto ya cargados${p.v.km?' ('+esc(p.v.km)+' km)':''}. Elegí la versión, tocá <b>Copiar para el peritaje</b> y pegalo acá abajo.</span></div>
+ <a class="btn pri" href="${esc(cotURL(p))}" target="_blank" rel="noopener">${ic('search')}Cotizar en InfoAuto</a></div>${manualCot(p)}`}
+ ${p.toma.version?`<p class="note" style="margin:-6px 0 14px">Versión InfoAuto: <b>${esc(p.toma.version)}</b></p>`:''}
+ <div class="grid2"><label class="f">Precio InfoAuto<span class="cost" style="background:var(--card)">$<input id="pia" inputmode="numeric" value="${fmtN(parseN(p.toma.infoauto))}" placeholder="0"></span></label>
+ <label class="f">Kilometraje<input class="inp" id="tkm" inputmode="numeric" value="${esc(p.v.km)}"></label>
+ <label class="f">Ajuste extra (+ o −)<input class="inp" id="taj" inputmode="text" value="${esc(p.toma.ajuste)}" placeholder="-200.000"></label></div>
+ <div class="calc" id="calc"></div>
+ <p class="note" style="margin-top:14px">Reglas del cotizador: hasta $15 M, 25 % menos; de $15 M a $50 M, 20 % menos; más de $50 M, 15 % menos. Por km: 50–100 mil 1 %, 100–150 mil 2 %, 150–240 mil 3 %, más de 240 mil 4 %. Los dos porcentajes se aplican sobre el precio de InfoAuto.</p>
+ <details style="margin-top:12px"><summary class="mute" style="cursor:pointer;font-weight:700">Precios de referencia para la IA</summary>
+ <div class="grid2" style="margin-top:10px"><label class="f">Paño de chapa y pintura<input class="inp" id="rpano" inputmode="numeric" value="${fmtN(parseN(S.precios.pano))}" placeholder="Ej. 180.000"></label><label class="f">Hora de mecánica<input class="inp" id="rhora" inputmode="numeric" value="${fmtN(parseN(S.precios.hora))}" placeholder="Ej. 35.000"></label></div>
+ <p class="mute small">Con estos valores la IA calibra los costos que sugiere.</p></details>
+ ${navBtns()}</div>`;
+ if(S.cot){paintCot(el);if(!parseN(p.toma.infoauto)&&p.v.marca&&p.v.modelo&&+p.v.anio&&p.toma.q!==cotQ(p)&&!S.cotSt?.run)cotizarAuto(el,{})}
+ const paint=()=>{const t=toma(p);$('#calc').innerHTML=!t?`<p class="mute small">Cotizá en InfoAuto o cargá el precio a mano para calcular la oferta.</p>`:`
+  <div class="cl"><span>Precio InfoAuto</span><b class="num">${money(t.P)}</b></div>
+  <div class="cl neg"><span>Descuento por rango (${t.pct} %)</span><b class="num">− ${money(t.P-t.base)}</b></div>
+  <div class="cl neg"><span>Depreciación por km (${t.kp} %)</span><b class="num">− ${money(t.kmd)}</b></div>
+  <div class="cl"><span class="mute">Oferta del cotizador (sin arreglos)</span><b class="num mute">${money(t.base-t.kmd)}</b></div>
+  <div class="cl neg"><span>Arreglos confirmados (${conf(p).length})</span><b class="num">− ${money(t.arr)}</b></div>
+  ${t.aj?`<div class="cl ${t.aj<0?'neg':''}"><span>Ajuste extra</span><b class="num">${t.aj<0?'− ':'+ '}${money(Math.abs(t.aj))}</b></div>`:''}
+  <div class="cl tot"><span style="font-weight:800">Oferta final</span><b class="num">${money(t.final)}</b></div>`};paint();
+ $('#pega')&&($('#pega').oninput=e=>{const r=leerCotizador(e.target.value);if(!r){if(e.target.value.trim().length>20)toast('No encontré "Precio InfoAuto" en lo que pegaste');return}
+  p.toma.infoauto=fmtN(r.P);if(r.version)p.toma.version=r.version;if(r.km&&!parseN(p.v.km))p.v.km=fmtN(r.km);touch();toast('Precio InfoAuto cargado: '+money(r.P));paneToma(el)});
+ $('#pia').oninput=e=>{p.toma.infoauto=fmtN(parseN(e.target.value));e.target.value=p.toma.infoauto;touch();paint()};
+ $('#tkm').oninput=e=>{p.v.km=fmtN(parseN(e.target.value));e.target.value=p.v.km;touch();paint()};
+ $('#taj').oninput=e=>{const neg=e.target.value.trim().startsWith('-');p.toma.ajuste=(neg?'-':'')+fmtN(parseN(e.target.value));e.target.value=p.toma.ajuste;touch();paint()};
+ const rp=(id,k)=>$(id).oninput=e=>{S.precios[k]=fmtN(parseN(e.target.value));e.target.value=S.precios[k];LS.set('per_precios',S.precios);if(S.db)S.db.doc('config/precios').set(S.precios).catch(()=>{})};rp('#rpano','pano');rp('#rhora','hora');
+ bindNav(el)}
+
+/* ---------- paso 7: informe ---------- */
+function reportHTML(p,img=fotoURL,logo='logo-blanco.png'){const t=toma(p);const vk=verK(p);const[vc,vt]=VER[vk];
+ const ckBad=CHECK.flatMap(g=>g[1]).filter(([k])=>p.ck[k]&&p.ck[k]!=='ok');const nOk=Object.values(p.ck).filter(v=>v==='ok').length;
+ const D=(l,v)=>v?`<div><span>${l}</span><b>${esc(v)}</b></div>`:'';
+ return`<div class="rh"><img src="${esc(logo)}" alt="Tutu Automotores"><div class="t"><b>PERITAJES</b><span>by Abel Fernández · Informe de peritaje</span></div></div>
+ <div class="rb"><div><h4>Vehículo</h4><div class="rdat">${D('Vehículo',vdesc(p))}${D('Patente',p.v.dominio)}${D('Kilometraje',p.v.km&&p.v.km+' km')}${D('Color',p.v.color)}${D('Combustible',p.v.combustible)}${D('Caja',p.v.caja)}${D('Chasis',p.v.vin)}${D('Motivo',p.v.motivo)}${D('Cliente',p.cli.nombre)}${D('Fecha',fdate(p.creado))}${D('Perito',p.perito)}</div></div>
+ <div class="verd ${vc}">Dictamen: ${vt}</div>${p.toma.version?`<p style="margin:-8px 0 0;font-size:13px;color:#506176">Versión InfoAuto: ${esc(p.toma.version)}</p>`:''}
+ ${p.conclusion?`<div><h4>Conclusión del perito</h4><p style="margin:0;font-size:14px;white-space:pre-line">${esc(p.conclusion)}</p></div>`:''}
+ <div class="rmapw"><div>${carSVG(p,'carmap')}</div><div><h4>Arreglos (${conf(p).length})</h4>
+ ${conf(p).length?`<table class="rt"><thead><tr><th></th><th>Zona y detalle</th><th>Sev.</th><th class="r">Costo</th></tr></thead><tbody>${conf(p).map(h=>{const f=p.fotos.find(x=>x.id===h.foto);return`<tr><td>${f?`<img src="${esc(img(f))}" alt="">`:''}</td><td><b>${esc(ZONAS[h.zona]||h.zona)}</b><br>${esc(h.desc)}${h.accion?`<br><span style="color:#506176">${esc(h.accion)}</span>`:''}</td><td><span class="sev ${h.sev}">${h.sev}</span></td><td class="r num">${money(h.costo)}</td></tr>`}).join('')}</tbody></table>`:'<p style="margin:0;font-size:14px">Sin arreglos registrados.</p>'}</div></div>
+ <div><h4>Checklist</h4><p style="margin:0 0 6px;font-size:14px">${nOk} ítems OK${ckBad.length?` · ${ckBad.length} con observaciones`:''}</p>
+ ${ckBad.length?`<table class="rt"><tbody>${ckBad.map(([k,l])=>`<tr><td>${esc(l)}</td><td><span class="sev ${p.ck[k]==='mal'?'grave':'leve'}">${p.ck[k]==='mal'?'Mal':'Obs.'}</span></td><td>${esc(p.cko[k]||'')}</td></tr>`).join('')}</tbody></table>`:''}</div>
+ <div><h4>Costos y toma</h4><div class="rtot num"><div><span>Total reacondicionamiento</span><b>${money(totArr(p))}</b></div>
+ ${t?`<div><span>Precio InfoAuto</span><span>${money(t.P)}</span></div><div><span>Descuento por rango (${t.pct} %)</span><span>− ${money(t.P-t.base)}</span></div><div><span>Depreciación por km (${t.kp} %)</span><span>− ${money(t.kmd)}</span></div><div><span>Arreglos</span><span>− ${money(t.arr)}</span></div>${t.aj?`<div><span>Ajuste</span><span>${t.aj<0?'− ':'+ '}${money(Math.abs(t.aj))}</span></div>`:''}<div class="f"><span>Oferta de toma</span><span>${money(t.final)}</span></div>`:''}</div></div>
+ ${p.fotos.length?`<div><h4>Fotos (${p.fotos.length})</h4><div class="rgal">${p.fotos.map(f=>`<figure><img src="${esc(img(f))}" alt="">${esc(SLOTL[f.slot]||'Detalle')}</figure>`).join('')}</div></div>`:''}
+ <div class="firma"><div>Costos de arreglos estimados; los sugeridos por IA fueron revisados por el perito.</div><div style="text-align:right"><b>${esc(p.perito)}</b>Perito · Tutu Automotores</div></div></div>`}
+function paneInforme(el){const p=S.cur;const vk=verK(p);
+ el.innerHTML=`<div class="card pane" style="margin-bottom:14px"><h3>Dictamen y conclusión</h3>
+ <div class="chips" id="ver">${Object.entries(VER).map(([k,[,t]])=>`<button class="chip ${vk===k?'on':''}" data-v="${k}">${t}</button>`).join('')}</div>
+ ${!p.veredicto?`<p class="mute small">Sugerido según ${+p.v.anio&&+p.v.anio<2010&&p.v.motivo!=='Compra directa'?'el año del auto (Tutu toma 2010 en adelante)':'los arreglos y el precio InfoAuto'}. Tocá para fijarlo.</p>`:''}
+ <label class="f" style="margin-top:12px">Conclusión<textarea class="inp" id="concl" placeholder="Resumen del estado general del auto para el informe">${esc(p.conclusion)}</textarea></label>
+ <div class="fbar" style="margin-top:10px">${S.sample?`<button class="btn" id="redac">${ic('spark')}Redactar con IA</button>`:''}</div></div>
+ <div class="ractions">${S.downloads?`<button class="btn pri" id="dl">${ic('download')}Descargar informe</button>`:''}<button class="btn" id="cp">${ic('copy')}Copiar para WhatsApp</button>
+ <button class="btn ${p.estado==='terminado'?'':'go'}" id="fin">${ic('check')}${p.estado==='terminado'?'Volver a abrir':'Marcar terminado'}</button>
+ <button class="btn ghost" id="del" style="margin-left:auto">${ic('trash')}Borrar peritaje</button></div>
+ <article class="rep" id="rep">${reportHTML(p)}</article>${navBtns()}`;
+ $('#ver').onclick=e=>{const b=e.target.closest('button');if(!b)return;p.veredicto=b.dataset.v;touch();paneInforme(el)};
+ $('#concl').oninput=e=>{p.conclusion=e.target.value;touch();clearTimeout(S.rt);S.rt=setTimeout(()=>$('#rep').innerHTML=reportHTML(p),400)};
+ $('#redac')&&($('#redac').onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.innerHTML='<span class="spin" style="border-color:var(--line);border-top-color:var(--azul)"></span>Redactando…';
+  try{const r=await S.sample(`Redactá en 3 a 5 oraciones, en español rioplatense profesional, la conclusión de un informe de peritaje de una concesionaria. Auto: ${vdesc(p)}, ${p.v.km||'?'} km, motivo ${p.v.motivo}. Dictamen: ${VER[verK(p)][1]}. Arreglos confirmados: ${conf(p).map(h=>`${ZONAS[h.zona]} (${h.sev}): ${h.desc} — ${money(h.costo)}`).join('; ')||'ninguno'}. Total arreglos ${money(totArr(p))}. Checklist con problemas: ${CHECK.flatMap(g=>g[1]).filter(([k])=>p.ck[k]&&p.ck[k]!=='ok').map(([k,l])=>l+' '+p.ck[k]+(p.cko[k]?' ('+p.cko[k]+')':'')).join('; ')||'ninguno'}. Notas del perito: ${p.voz||'—'}. Sin títulos ni viñetas, solo el párrafo; no inventes datos.`,{modelTier:'default'});
+   p.conclusion=r.text.trim();touch();paneInforme(el)}catch(err){toast('No se pudo redactar');b.disabled=false;b.innerHTML=ic('spark')+'Redactar con IA'}});
+ $('#cp').onclick=async()=>{const t=toma(p);const txt=[`*PERITAJE · ${vdesc(p)}*${p.v.dominio?' · '+p.v.dominio.toUpperCase():''}`,`${p.v.km?p.v.km+' km · ':''}${p.v.motivo} · Perito ${p.perito} · ${fdate(p.creado)}`,`Dictamen: ${VER[verK(p)][1]}`,'',`*Arreglos (${conf(p).length})*`,...conf(p).map(h=>`• ${ZONAS[h.zona]}: ${h.desc} — ${money(h.costo)}`),`Total arreglos: ${money(totArr(p))}`,...(t?['',`InfoAuto ${money(t.P)} → *Oferta de toma ${money(t.final)}*`]:[]),...(p.conclusion?['',p.conclusion]:[]),'','_Peritajes by Abel Fernández · Tutu Automotores_'].join('\n');
+  try{await navigator.clipboard.writeText(txt);toast('Resumen copiado')}catch{toast('No se pudo copiar')}};
+ $('#fin').onclick=()=>{p.estado=p.estado==='terminado'?'borrador':'terminado';if(!p.veredicto)p.veredicto=sugerirVeredicto(p);touch();renderEd();if(p.estado==='terminado')toast('Peritaje terminado')};
+ $('#del').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.innerHTML=ic('trash')+'¿Borrar para siempre? Tocá de nuevo';b.style.color='var(--grave)';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.innerHTML=ic('trash')+'Borrar peritaje';b.style.color=''}},3500);return}
+  const id=p.id;S.list=S.list.filter(x=>x.id!==id);clearTimeout(saveT);if(S.db)S.db.doc('peritajes/'+id).delete().catch(()=>{});else localSave();S.cur=null;go('lista');toast('Peritaje borrado')};
+ $('#dl')&&($('#dl').onclick=descargar);
+ bindNav(el)}
+async function descargar(){const p=S.cur;const b=$('#dl');b.disabled=true;b.innerHTML='<span class="spin"></span>Armando informe…';
+ try{const toData=async u=>{try{const r=await fetch(u);return await b2d(await r.blob())}catch{return''}};
+  const map={};for(const f of p.fotos){try{const bl=await blobOf(f);const im=await createImageBitmap(bl);const s=Math.min(1,1000/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);map[f.id]=c.toDataURL('image/jpeg',.75)}catch{map[f.id]=''}}
+  const logo=await toData('logo-blanco.png');
+  const css=[...document.querySelectorAll('style')].map(s=>s.textContent).join('\n');
+  const html=`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Peritaje ${esc(vdesc(p))}${p.v.dominio?' '+esc(p.v.dominio):''}</title><link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,700;0,800;1,900&display=swap" rel="stylesheet"><style>${css}
+body{background:#eef1f5;color:#0F1B2A;padding:20px}.wrap{max-width:900px;margin:auto}.pb{display:flex;justify-content:flex-end;margin-bottom:12px}.pb button{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:#2069A4;color:#fff;font-weight:700;cursor:pointer}
+@media print{body{background:#fff;padding:0}.pb{display:none}.rep{box-shadow:none;border:0}.rh{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr,figure{break-inside:avoid}}</style></head><body><div class="wrap"><div class="pb"><button onclick="print()">Imprimir o guardar PDF</button></div><article class="rep">${reportHTML(p,f=>map[f.id]||'',logo)}</article></div></body></html>`;
+  const name=`Peritaje ${(p.v.dominio||vdesc(p)).replace(/[^\w áéíóúñÁÉÍÓÚÑ-]/g,'').trim()} ${p.fecha}.html`;
+  await S.downloads.save({filename:name,data:new Blob([html],{type:'text/html'})});toast('Informe descargado: abrilo y tocá "Imprimir o guardar PDF"')}
+ catch(e){console.warn(e);if(e?.code!=='dismissed'&&e?.code!=='declined')toast('No se pudo descargar el informe')}
+ b.disabled=false;b.innerHTML=ic('download')+'Descargar informe'}
+
+/* ---------- arranque ---------- */
+S.list=LS.get('per_local',[]);S.view='lista';render();
+if(S.perito){/* splash breve igual se muestra */}
+(async()=>{const c=window.claude;if(!c?.use){$('#sync').textContent='Modo local';$('#sync').classList.add('off');return}
+ c.use('sample').then(s=>{S.sample=s;S.autoIA=!!s;render()}).catch(()=>{});
+ c.use('dictation').then(d=>{if(d){S.dict=d;wireDict();if(S.view==='ed'&&S.step===2)renderEd()}}).catch(()=>{});
+ c.use('downloads').then(d=>{S.downloads=d;if(S.view==='ed'&&S.step===6)renderEd()}).catch(()=>{});
+ c.use('assets').then(a=>S.assets=a).catch(()=>{});
+ c.use('cotizador').then(x=>{S.cot=x;if(x&&S.view==='ed'&&S.step===5)renderEd()}).catch(()=>{});
+ const to=setTimeout(()=>{if(!S.online){$('#sync').textContent='Modo local';$('#sync').classList.add('off')}},10000);
+ const db=await c.use('db').catch(()=>null);
+ if(!db){clearTimeout(to);$('#sync').textContent='Modo local';$('#sync').classList.add('off');return}
+ S.db=db;
+ db.doc('config/precios').get().then(s=>{if(s.exists){S.precios={...S.precios,...s.data()};LS.set('per_precios',S.precios)}}).catch(()=>{});
+ db.collection('peritajes').onSnapshot(snap=>{clearTimeout(to);S.online=true;$('#sync').textContent='Sincronizado';$('#sync').classList.remove('off');
+  const remote=snap.docs.map(d=>({...JSON.parse(JSON.stringify(d.data()))}));
+  if(S.cur){const i=remote.findIndex(x=>x.id===S.cur.id);if(i>=0)remote[i]=S.cur;else if(saving||saveT)remote.push(S.cur)}
+  const locals=LS.get('per_local',[]).filter(l=>!remote.some(r=>r.id===l.id));
+  if(locals.length&&!snap.metadata?.fromCache){locals.forEach(l=>db.doc('peritajes/'+l.id).set(l).catch(()=>{}));LS.set('per_local',[])}
+  S.list=[...remote,...locals];
+  if(S.view!=='ed')renderList()},err=>{console.warn(err);clearTimeout(to);$('#sync').textContent='Modo local';$('#sync').classList.add('off')});
+})();
+}
+</script>
+</body>
+</html>

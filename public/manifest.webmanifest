@@ -1,0 +1,17 @@
+{
+  "name": "Peritajes by Abel Fernández",
+  "short_name": "Peritajes",
+  "description": "Peritajes de autos usados de Tutu Automotores con IA",
+  "lang": "es-AR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F1B2A",
+  "theme_color": "#0F1B2A",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
