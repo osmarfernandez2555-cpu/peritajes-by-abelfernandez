@@ -7,8 +7,13 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
 const APP_TOKEN = process.env.APP_TOKEN || '';
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || '';
-const MODELO = process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-6';
+const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-6';
+// Si está GEMINI_API_KEY se usa Gemini; si no, Claude de Anthropic.
+const IA = GEMINI_API_KEY ? 'gemini' : ANTHROPIC_API_KEY ? 'anthropic' : '';
+const MODELO = IA === 'gemini' ? GEMINI_MODEL : ANTHROPIC_MODEL;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 
 // ===================== almacenamiento =====================
@@ -67,7 +72,7 @@ const h = fn => async (req, res) => {
 };
 const err = (m, status = 400) => Object.assign(new Error(m), { status });
 
-app.get('/api/estado', auth, h(async () => ({ ia: !!ANTHROPIC_API_KEY, modelo: MODELO, base: pool ? 'postgres' : 'archivos' })));
+app.get('/api/estado', auth, h(async () => ({ ia: !!IA, proveedor: IA || null, modelo: IA ? MODELO : null, base: pool ? 'postgres' : 'archivos' })));
 
 app.get('/api/col/:col', auth, h(async req => {
   if (!COLS.has(req.params.col)) throw err('Colección no permitida');
@@ -103,27 +108,51 @@ app.get('/_blob/:id', async (req, res) => {
 });
 
 // IA: análisis de fotos, ordenar el dictado y redactar la conclusión
-app.post('/api/ia', auth, express.json({ limit: '40mb' }), h(async req => {
-  if (!ANTHROPIC_API_KEY) throw err('Falta ANTHROPIC_API_KEY en Railway', 503);
-  const { prompt, images = [], json } = req.body || {};
-  if (!prompt) throw err('Falta el texto');
-  const content = images.slice(0, 5).map(im => ({ type: 'image', source: { type: 'base64', media_type: im.mime || 'image/jpeg', data: im.b64 } }));
-  content.push({ type: 'text', text: prompt + (json ? '\n\nRespondé únicamente con el JSON, sin texto antes ni después.' : '') });
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'x-api-key': ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: MODELO, max_tokens: 2500, messages: [{ role: 'user', content }] })
+async function gemini(prompt, images, json, modelo = GEMINI_MODEL) {
+  const parts = images.slice(0, 5).map(im => ({ inline_data: { mime_type: im.mime || 'image/jpeg', data: im.b64 } }));
+  parts.push({ text: prompt });
+  const body = { contents: [{ role: 'user', parts }], generationConfig: { maxOutputTokens: 4096, temperature: 0.2, ...(json ? { responseMimeType: 'application/json' } : {}) } };
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
+    method: 'POST', headers: { 'x-goog-api-key': GEMINI_API_KEY, 'content-type': 'application/json' }, body: JSON.stringify(body)
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
-    console.error('[ia]', r.status, JSON.stringify(j).slice(0, 400));
+    console.error('[ia gemini]', modelo, r.status, JSON.stringify(j).slice(0, 400));
+    // Si el modelo no existe para esta clave, probamos con el alias "último Flash"
+    if (r.status === 404 && modelo !== 'gemini-flash-latest') return gemini(prompt, images, json, 'gemini-flash-latest');
+    if (r.status === 429) throw err('La IA está ocupada o se llegó al límite de Gemini, probá en un minuto', 429);
+    if (r.status === 400 && /API key/i.test(j.error?.message || '')) throw err('La GEMINI_API_KEY no es válida', 502);
+    throw err(j.error?.message || 'Error de Gemini', 502);
+  }
+  const c = j.candidates?.[0];
+  if (!c) throw err('Gemini no respondió' + (j.promptFeedback?.blockReason ? ' (bloqueado: ' + j.promptFeedback.blockReason + ')' : ''), 502);
+  return (c.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
+}
+async function anthropic(prompt, images) {
+  const content = images.slice(0, 5).map(im => ({ type: 'image', source: { type: 'base64', media_type: im.mime || 'image/jpeg', data: im.b64 } }));
+  content.push({ type: 'text', text: prompt });
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ model: ANTHROPIC_MODEL, max_tokens: 2500, messages: [{ role: 'user', content }] })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    console.error('[ia anthropic]', r.status, JSON.stringify(j).slice(0, 400));
     throw err(r.status === 429 ? 'La IA está ocupada, probá en un minuto' : (j.error?.message || 'Error de la IA'), r.status === 429 ? 429 : 502);
   }
-  return { text: (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('') };
+  return (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
+}
+app.post('/api/ia', auth, express.json({ limit: '40mb' }), h(async req => {
+  if (!IA) throw err('Falta GEMINI_API_KEY en Railway', 503);
+  const { prompt, images = [], json } = req.body || {};
+  if (!prompt) throw err('Falta el texto');
+  const texto = prompt + (json ? '\n\nRespondé únicamente con el JSON, sin texto antes ni después.' : '');
+  return { text: IA === 'gemini' ? await gemini(texto, images, json) : await anthropic(texto, images) };
 }));
 
 app.use(express.static(path.join(__dirname, 'public')));
 
 store.init()
-  .then(() => app.listen(PORT, () => console.log(`Peritajes escuchando en :${PORT} · base: ${pool ? 'postgres' : 'archivos'} · IA: ${ANTHROPIC_API_KEY ? MODELO : 'sin clave'}`)))
+  .then(() => app.listen(PORT, () => console.log(`Peritajes escuchando en :${PORT} · base: ${pool ? 'postgres' : 'archivos'} · IA: ${IA ? IA + ' ' + MODELO : 'sin clave'}`)))
   .catch(e => { console.error('[inicio] No se pudo preparar la base:', e.message); process.exit(1); });
