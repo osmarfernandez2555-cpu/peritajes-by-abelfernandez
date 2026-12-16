@@ -15,5 +15,6 @@ head = '''<script src="claude-shim.js"></script>
 a = '<link rel="preconnect" href="https://fonts.googleapis.com">'
 assert a in src
 out = src.replace(a, head + a, 1).replace('<meta name="viewport" content="width=device-width,initial-scale=1">', '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">', 1)
+out = out.replace('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js', '/vendor/html2pdf.bundle.min.js')  # PDF servido desde Railway
 pathlib.Path('public/index.html').write_text(out, encoding='utf-8')
 print('public/index.html listo')
