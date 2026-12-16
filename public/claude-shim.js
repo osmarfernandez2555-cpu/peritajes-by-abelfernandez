@@ -135,6 +135,10 @@
       if (name === 'sample') { const e = await conIA(); return e.ia ? sample : null; }
       if (name === 'dictation') return crearDictado();
       if (name === 'downloads') return downloads;
+      if (name === 'cotizador') {
+        const e = await conIA();
+        return e.cotizador ? { cotizar: body => api('/api/cotizar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) } : null;
+      }
       return null;
     }
   };

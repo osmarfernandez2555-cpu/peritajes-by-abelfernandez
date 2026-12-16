@@ -17,6 +17,8 @@ App de peritajes de Tutu Automotores: fotos guiadas con detección de daños por
    - `GEMINI_API_KEY`: tu clave de Google AI Studio (aistudio.google.com → Get API key).
    - `APP_TOKEN`: una clave para que solo entren los de Tutu (opcional, recomendado).
    - `GEMINI_MODEL` (opcional): por defecto `gemini-3.5-flash`; si tu clave no lo tiene, usa solo `gemini-flash-latest`.
+   - `COTIZADOR_TOKEN`: solo si el cotizador tiene `APP_TOKEN`; poné la misma clave.
+   - `COTIZADOR_URL` (opcional): por defecto `https://calculador-de-toma-production.up.railway.app`.
    - Alternativa: sin `GEMINI_API_KEY`, usa `ANTHROPIC_API_KEY` (Claude, modelo `ANTHROPIC_MODEL`).
 4. **Settings → Networking → Generate Domain** y abrí el link.
 5. Si pusiste `APP_TOKEN`, la página la pide una vez por equipo.
@@ -34,6 +36,13 @@ Sin `DATABASE_URL` guarda en archivos dentro de `data/`: en Railway se borran en
 - **El micrófono no aparece:** el dictado anda en Chrome (compu o Android). En iPhone usá el micrófono del teclado.
 - **La IA tarda o falla con muchas fotos:** analizá de a una con el botón ✦ de cada foto.
 
+## Precio InfoAuto automático
+
+En el paso **Toma**, la app busca sola el precio en el cotizador con la marca, el modelo, la versión y el año del paso **Auto**. Si la versión nunca se consultó en Nexo, pide confirmación antes de gastar 1 consulta. Si eligió otra versión, debajo aparecen las alternativas para cambiarla.
+
+- **"El cotizador pide clave":** cargá `COTIZADOR_TOKEN` con el `APP_TOKEN` del cotizador.
+- **"No encontré ese auto en InfoAuto":** escribí el modelo y la versión como en InfoAuto (ej.: modelo `208`, versión `Allure 1.6`).
+
 ## API
 
 Con `APP_TOKEN`, mandarlo en el header `x-api-key`.
@@ -42,4 +51,5 @@ Con `APP_TOKEN`, mandarlo en el header `x-api-key`.
 - `GET /api/col/peritajes`: todos los peritajes.
 - `GET|PUT|DELETE /api/doc/peritajes/:id`
 - `POST /api/fotos` (cuerpo: la imagen) → `{ id }`, se ve en `/_blob/:id`
+- `POST /api/cotizar` `{ marca, modelo, version, anio, km }` o `{ codia, anio, km, gastarConsulta }`: precio InfoAuto vía el cotizador
 - `POST /api/ia` `{ prompt, images: [{ mime, b64 }], json }` → `{ text }`

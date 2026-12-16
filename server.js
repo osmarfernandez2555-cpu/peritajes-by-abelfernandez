@@ -14,6 +14,8 @@ const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-6';
 // Si está GEMINI_API_KEY se usa Gemini; si no, Claude de Anthropic.
 const IA = GEMINI_API_KEY ? 'gemini' : ANTHROPIC_API_KEY ? 'anthropic' : '';
 const MODELO = IA === 'gemini' ? GEMINI_MODEL : ANTHROPIC_MODEL;
+const COTIZADOR_URL = (process.env.COTIZADOR_URL || 'https://calculador-de-toma-production.up.railway.app').replace(/\/+$/, '');
+const COTIZADOR_TOKEN = process.env.COTIZADOR_TOKEN || '';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 
 // ===================== almacenamiento =====================
@@ -72,7 +74,7 @@ const h = fn => async (req, res) => {
 };
 const err = (m, status = 400) => Object.assign(new Error(m), { status });
 
-app.get('/api/estado', auth, h(async () => ({ ia: !!IA, proveedor: IA || null, modelo: IA ? MODELO : null, base: pool ? 'postgres' : 'archivos' })));
+app.get('/api/estado', auth, h(async () => ({ cotizador: !!COTIZADOR_URL, ia: !!IA, proveedor: IA || null, modelo: IA ? MODELO : null, base: pool ? 'postgres' : 'archivos' })));
 
 app.get('/api/col/:col', auth, h(async req => {
   if (!COLS.has(req.params.col)) throw err('Colección no permitida');
@@ -149,6 +151,43 @@ app.post('/api/ia', auth, express.json({ limit: '40mb' }), h(async req => {
   if (!prompt) throw err('Falta el texto');
   const texto = prompt + (json ? '\n\nRespondé únicamente con el JSON, sin texto antes ni después.' : '');
   return { text: IA === 'gemini' ? await gemini(texto, images, json) : await anthropic(texto, images) };
+}));
+
+// Cotizador InfoAuto: el servidor le pide el precio al cotizador de toma (calculador-de-toma)
+async function pedirCotizador(body) {
+  const r = await fetch(COTIZADOR_URL + '/api/cotizar', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(COTIZADOR_TOKEN ? { 'x-api-key': COTIZADOR_TOKEN } : {}) },
+    body: JSON.stringify(body)
+  });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 || j.necesitaToken) throw err('El cotizador pide clave: cargá COTIZADOR_TOKEN en Railway con el APP_TOKEN del cotizador', 502);
+  return { status: r.status, j };
+}
+app.post('/api/cotizar', auth, express.json(), h(async req => {
+  const b = req.body || {};
+  const km = Number(b.km) || 0, anio = Number(b.anio) || null;
+  if (b.codia) {
+    const { j } = await pedirCotizador({ codia: String(b.codia), anio, km, gastarConsulta: !!b.gastarConsulta });
+    if (j.ok === false) throw err(j.error || 'Error del cotizador', 502);
+    return j;
+  }
+  if (!b.modelo || !anio) throw err('Cargá marca, modelo y año en el paso Auto');
+  // Probamos con marca + modelo + versión; si no encuentra, sin marca, y por último solo modelo
+  const intentos = [
+    [b.marca, b.modelo, b.version, anio],
+    [b.modelo, b.version, anio],
+    [b.marca, b.modelo, anio],
+    [b.modelo, anio]
+  ].map(x => x.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim());
+  let ultimo = null;
+  for (const q of [...new Set(intentos)]) {
+    const { status, j } = await pedirCotizador({ q, km, anio, gastarConsulta: !!b.gastarConsulta });
+    if (j.ok !== false) return { ...j, q };
+    ultimo = j.error;
+    if (status !== 404 && !/No encontr/i.test(j.error || '')) throw err(j.error || 'Error del cotizador', 502);
+  }
+  throw err(ultimo || 'No encontré ese auto en InfoAuto', 404);
 }));
 
 app.use(express.static(path.join(__dirname, 'public')));

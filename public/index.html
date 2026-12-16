@@ -376,10 +376,10 @@ function renderList(){
   <span class="m">${esc(p.cli.nombre||'Sin cliente')} · ${esc(p.v.motivo)} · ${fdate(p.creado)} · ${esc(p.perito)}</span></span>
   <span class="rr num"><span class="mute">Arreglos</span><b>${money(totArr(p))}</b>${t?`<span class="mute">Oferta ${money(t.final)}</span>`:''}<span class="st ${p.estado}">${p.estado==='terminado'?'Terminado':'En curso'}</span></span></button>`}).join('')}</div>
  ${!L.length?`<div class="empty card"><img src="icono.png" alt=""><h3 style="margin-top:12px">${n?'Nada coincide con la búsqueda':'Arrancá tu primer peritaje'}</h3><p class="mute small">Cargá el auto, sacá las fotos guiadas y dejá que la IA marque los daños.</p></div>`:''}`;
- $('#nuevo').onclick=()=>{S.cur=nuevo();S.step=0;touch();go('ed')};
+ $('#nuevo').onclick=()=>{S.cotSt=null;S.cotV={};S.cur=nuevo();S.step=0;touch();go('ed')};
  $('#q').oninput=e=>{S.q=e.target.value;const pos=e.target.selectionStart;renderList();const i=$('#q');i.focus();i.setSelectionRange(pos,pos)};
  $('#filt').onclick=e=>{const b=e.target.closest('button');if(b){S.filt=b.dataset.f;renderList()}};
- $$('.row').forEach(r=>r.onclick=()=>{S.cur=S.list.find(p=>p.id===r.dataset.id);S.step=0;go('ed')});
+ $$('.row').forEach(r=>r.onclick=()=>{S.cur=S.list.find(p=>p.id===r.dataset.id);S.step=0;S.cotSt=null;S.cotV={};go('ed')});
 }
 
 const STEPS=['Auto','Fotos','Voz','Hallazgos','Checklist','Toma','Informe'];
@@ -445,7 +445,7 @@ function paneAuto(el){const p=S.cur,v=p.v;
  ${navBtns()}</div>`;
  const aw=()=>{const a=+v.anio;$('#anioW').innerHTML=a&&a<2010&&v.motivo!=='Compra directa'?`<p class="warn" style="margin-top:12px">Ojo: para permuta y consignación Tutu toma solo autos 2010 en adelante.</p>`:''};aw();
  $$('[data-k]',el).forEach(i=>i.addEventListener('input',()=>{const k=i.dataset.k;let val=i.value;if(k==='km'){val=fmtN(parseN(val));i.value=val}if(k==='dominio')val=val.toUpperCase();
-  if(k.startsWith('cli.'))p.cli[k.slice(4)]=val;else v[k]=val;if(k==='anio')aw();touch()}));
+  if(k.startsWith('cli.'))p.cli[k.slice(4)]=val;else v[k]=val;if(['marca','modelo','version','anio'].includes(k)&&p.toma.q){p.toma.q='';p.toma.infoauto='';p.toma.version='';S.cotSt=null;S.cotV={}}if(k==='anio')aw();touch()}));
  $('#mot').onclick=e=>{const b=e.target.closest('button');if(!b)return;v.motivo=b.textContent;$$('#mot .chip').forEach(c=>c.classList.toggle('on',c===b));aw();touch()};
  bindNav(el)}
 
@@ -599,12 +599,42 @@ function cotURL(p){const q=[p.v.marca,p.v.modelo,p.v.version,p.v.anio].filter(Bo
 function leerCotizador(txt){const lin=String(txt||'').split(/\n/).map(x=>x.trim()).filter(Boolean);const pi=lin.find(l=>/precio infoauto/i.test(l));if(!pi)return null;
  const P=parseN(pi.split(':').slice(1).join(':'));if(!P)return null;const i=lin.findIndex(l=>/cotizaci[oó]n tutu/i.test(l));const version=i>=0?lin[i+1]||'':'';
  const kml=lin.find(l=>/^kilometraje/i.test(l));const of=lin.find(l=>/oferta de toma/i.test(l));return{P,version,km:kml?parseN(kml):0,oferta:of?parseN(of.split(':').slice(1).join(':')):0}}
+function manualCot(p){return`${S.cot?`<p class="mute small"><a href="${esc(cotURL(p))}" target="_blank" rel="noopener">Abrir el cotizador</a>, elegí la versión, tocá Copiar para el peritaje y pegalo acá.</p>`:''}<label class="f" style="margin:12px 0 16px">Pegá el resumen del cotizador<textarea class="inp" id="pega" style="min-height:70px" placeholder="Cotización Tutu Automotores&#10;Peugeot 208 Allure 1.6 2017&#10;Precio InfoAuto: $ 13.700.000…"></textarea></label>`}
+const cotQ=p=>[p.v.marca,p.v.modelo,p.v.version,p.v.anio].filter(Boolean).join(' ');
+function paintCot(el,st){const box=$('#cotbox');if(!box)return;const p=S.cur;st=st||S.cotSt||{};S.cotSt=st;
+ const alt=(st.alternativas||[]).slice(0,8);
+ const altH=alt.length?`<div style="flex-basis:100%"><span class="mute small">¿No es esa versión? Elegí otra:</span><div class="chips" style="margin-top:6px">${alt.map(v=>`<button class="chip" data-codia="${esc(v.codia)}">${esc(v.nombre||v.descripcion)} <span class="mute">${esc(v.desde)}–${esc(v.hasta)}</span></button>`).join('')}</div></div>`:'';
+ let body;
+ if(st.run)body=`<div><b>Buscando en InfoAuto…</b><span class="mute small">${esc(st.q||cotQ(p))}</span></div><span class="spin" style="border-color:var(--line);border-top-color:var(--azul);width:22px;height:22px"></span>`;
+ else if(st.consulta)body=`<div><b>${esc(st.version?.nombre||'Versión encontrada')}</b><span class="mute small">Esta versión todavía no fue consultada en Nexo. Ver el precio gasta <b>1 consulta</b> y trae todos los años.</span></div><button class="btn pri" id="gastar">${ic('search')}Consultar (1 consulta)</button>${altH}`;
+ else if(st.error)body=`<div><b>No pude traer el precio</b><span class="mute small">${esc(st.error)}</span></div><button class="btn" id="recot">${ic('search')}Reintentar</button>${altH}`;
+ else if(st.ok)body=`<div><b>Precio InfoAuto cargado: ${money(parseN(p.toma.infoauto))}</b><span class="mute small">${esc(p.toma.version||'')}${st.gasto?' · se gastó 1 consulta':''}</span></div><button class="btn" id="recot">${ic('search')}Volver a cotizar</button>${altH}`;
+ else body=`<div><b>Precio InfoAuto automático</b><span class="mute small">${cotQ(p)?`Busca ${esc(cotQ(p))} en InfoAuto Nexo con los datos del paso Auto.`:'Cargá marca, modelo, versión y año en el paso Auto.'}</span></div><button class="btn pri" id="recot" ${p.v.marca&&p.v.modelo&&p.v.anio?'':'disabled'}>${ic('search')}Traer precio de InfoAuto</button>`;
+ box.innerHTML=body;
+ $('#recot')&&($('#recot').onclick=()=>cotizarAuto(el,{}));
+ $('#gastar')&&($('#gastar').onclick=()=>cotizarAuto(el,{codia:st.codia,gastarConsulta:true}));
+ $$('[data-codia]',box).forEach(b=>b.onclick=()=>cotizarAuto(el,{codia:b.dataset.codia}));
+}
+async function cotizarAuto(el,extra){const p=S.cur;if(!S.cot)return;const q=cotQ(p);
+ paintCot(el,{run:1,q,alternativas:S.cotSt?.alternativas});
+ try{const r=await S.cot.cotizar({marca:p.v.marca,modelo:p.v.modelo,version:p.v.version,anio:+p.v.anio||null,km:parseN(p.v.km),...extra});
+  p.toma.q=q;
+  S.cotV=S.cotV||{};[r.version,...(r.alternativas||[])].filter(Boolean).forEach(v=>S.cotV[String(v.codia)]=v);
+  const alt=Object.values(S.cotV).filter(v=>String(v.codia)!==String(r.codia));
+  if(r.necesitaConsulta){paintCot(el,{consulta:1,codia:r.codia,version:S.cotV[String(r.codia)],alternativas:alt});touch();return}
+  if(r.necesitaAnio){paintCot(el,{error:r.mensaje||'No hay precio para ese año en esta versión',alternativas:alt});touch();return}
+  const c=r.cotizacion;if(!c)throw new Error('El cotizador no devolvió precio');
+  p.toma.infoauto=fmtN(c.precioInfoauto);p.toma.codia=r.codia;
+  p.toma.version=[S.cotV[String(r.codia)]?.nombre||'',r.anio].filter(Boolean).join(' ');
+  touch();S.cotSt={ok:1,gasto:r.gastoConsulta,alternativas:alt};paneToma(el);toast('Precio InfoAuto: '+money(c.precioInfoauto))}
+ catch(e){paintCot(el,{error:e.message||'Error del cotizador',alternativas:S.cotSt?.alternativas});}
+}
 function paneToma(el){const p=S.cur;el.innerHTML=`<div class="card pane"><h3>Oferta de toma</h3>
  <p class="mute small" style="margin-top:-4px">Precio de InfoAuto Nexo menos el descuento por rango y por kilómetros (las reglas del cotizador), y además el costo de los arreglos confirmados.</p>
- <div class="cot"><div><b>Cotizador InfoAuto</b><span class="mute small">Abre el cotizador con ${esc([p.v.marca,p.v.modelo,p.v.version,p.v.anio].filter(Boolean).join(' ')||'el auto')}${p.v.km?' y '+esc(p.v.km)+' km':''} ya cargados. Elegí la versión, tocá <b>Copiar resumen</b> y pegalo acá abajo.</span></div>
- <a class="btn pri" href="${esc(cotURL(p))}" target="_blank" rel="noopener">${ic('search')}Cotizar en InfoAuto</a></div>
- <label class="f" style="margin:12px 0 16px">Pegá el resumen del cotizador<textarea class="inp" id="pega" style="min-height:70px" placeholder="Cotización Tutu Automotores&#10;Peugeot 208 Allure 1.6 2017&#10;Precio InfoAuto: $ 13.700.000…"></textarea></label>
- ${p.toma.version?`<p class="note" style="margin:-6px 0 14px">Versión del cotizador: <b>${esc(p.toma.version)}</b></p>`:''}
+ ${S.cot?`<div class="cot" id="cotbox"></div>
+ <details style="margin:10px 0 16px"><summary class="mute" style="cursor:pointer;font-weight:700">Cargar a mano desde el cotizador</summary>${manualCot(p)}</details>`:`<div class="cot"><div><b>Cotizador InfoAuto</b><span class="mute small">Abre el cotizador con los datos del auto ya cargados${p.v.km?' ('+esc(p.v.km)+' km)':''}. Elegí la versión, tocá <b>Copiar para el peritaje</b> y pegalo acá abajo.</span></div>
+ <a class="btn pri" href="${esc(cotURL(p))}" target="_blank" rel="noopener">${ic('search')}Cotizar en InfoAuto</a></div>${manualCot(p)}`}
+ ${p.toma.version?`<p class="note" style="margin:-6px 0 14px">Versión InfoAuto: <b>${esc(p.toma.version)}</b></p>`:''}
  <div class="grid2"><label class="f">Precio InfoAuto<span class="cost" style="background:var(--card)">$<input id="pia" inputmode="numeric" value="${fmtN(parseN(p.toma.infoauto))}" placeholder="0"></span></label>
  <label class="f">Kilometraje<input class="inp" id="tkm" inputmode="numeric" value="${esc(p.v.km)}"></label>
  <label class="f">Ajuste extra (+ o −)<input class="inp" id="taj" inputmode="text" value="${esc(p.toma.ajuste)}" placeholder="-200.000"></label></div>
@@ -614,6 +644,7 @@ function paneToma(el){const p=S.cur;el.innerHTML=`<div class="card pane"><h3>Ofe
  <div class="grid2" style="margin-top:10px"><label class="f">Paño de chapa y pintura<input class="inp" id="rpano" inputmode="numeric" value="${fmtN(parseN(S.precios.pano))}" placeholder="Ej. 180.000"></label><label class="f">Hora de mecánica<input class="inp" id="rhora" inputmode="numeric" value="${fmtN(parseN(S.precios.hora))}" placeholder="Ej. 35.000"></label></div>
  <p class="mute small">Con estos valores la IA calibra los costos que sugiere.</p></details>
  ${navBtns()}</div>`;
+ if(S.cot){paintCot(el);if(!parseN(p.toma.infoauto)&&p.v.marca&&p.v.modelo&&+p.v.anio&&p.toma.q!==cotQ(p)&&!S.cotSt?.run)cotizarAuto(el,{})}
  const paint=()=>{const t=toma(p);$('#calc').innerHTML=!t?`<p class="mute small">Cotizá en InfoAuto o cargá el precio a mano para calcular la oferta.</p>`:`
   <div class="cl"><span>Precio InfoAuto</span><b class="num">${money(t.P)}</b></div>
   <div class="cl neg"><span>Descuento por rango (${t.pct} %)</span><b class="num">− ${money(t.P-t.base)}</b></div>
@@ -622,8 +653,8 @@ function paneToma(el){const p=S.cur;el.innerHTML=`<div class="card pane"><h3>Ofe
   <div class="cl neg"><span>Arreglos confirmados (${conf(p).length})</span><b class="num">− ${money(t.arr)}</b></div>
   ${t.aj?`<div class="cl ${t.aj<0?'neg':''}"><span>Ajuste extra</span><b class="num">${t.aj<0?'− ':'+ '}${money(Math.abs(t.aj))}</b></div>`:''}
   <div class="cl tot"><span style="font-weight:800">Oferta final</span><b class="num">${money(t.final)}</b></div>`};paint();
- $('#pega').oninput=e=>{const r=leerCotizador(e.target.value);if(!r){if(e.target.value.trim().length>20)toast('No encontré "Precio InfoAuto" en lo que pegaste');return}
-  p.toma.infoauto=fmtN(r.P);if(r.version)p.toma.version=r.version;if(r.km&&!parseN(p.v.km))p.v.km=fmtN(r.km);touch();toast('Precio InfoAuto cargado: '+money(r.P));paneToma(el)};
+ $('#pega')&&($('#pega').oninput=e=>{const r=leerCotizador(e.target.value);if(!r){if(e.target.value.trim().length>20)toast('No encontré "Precio InfoAuto" en lo que pegaste');return}
+  p.toma.infoauto=fmtN(r.P);if(r.version)p.toma.version=r.version;if(r.km&&!parseN(p.v.km))p.v.km=fmtN(r.km);touch();toast('Precio InfoAuto cargado: '+money(r.P));paneToma(el)});
  $('#pia').oninput=e=>{p.toma.infoauto=fmtN(parseN(e.target.value));e.target.value=p.toma.infoauto;touch();paint()};
  $('#tkm').oninput=e=>{p.v.km=fmtN(parseN(e.target.value));e.target.value=p.v.km;touch();paint()};
  $('#taj').oninput=e=>{const neg=e.target.value.trim().startsWith('-');p.toma.ajuste=(neg?'-':'')+fmtN(parseN(e.target.value));e.target.value=p.toma.ajuste;touch();paint()};
@@ -689,6 +720,7 @@ if(S.perito){/* splash breve igual se muestra */}
  c.use('dictation').then(d=>{if(d){S.dict=d;wireDict();if(S.view==='ed'&&S.step===2)renderEd()}}).catch(()=>{});
  c.use('downloads').then(d=>{S.downloads=d;if(S.view==='ed'&&S.step===6)renderEd()}).catch(()=>{});
  c.use('assets').then(a=>S.assets=a).catch(()=>{});
+ c.use('cotizador').then(x=>{S.cot=x;if(x&&S.view==='ed'&&S.step===5)renderEd()}).catch(()=>{});
  const to=setTimeout(()=>{if(!S.online){$('#sync').textContent='Modo local';$('#sync').classList.add('off')}},10000);
  const db=await c.use('db').catch(()=>null);
  if(!db){clearTimeout(to);$('#sync').textContent='Modo local';$('#sync').classList.add('off');return}
