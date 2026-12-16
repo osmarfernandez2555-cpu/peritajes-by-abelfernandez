@@ -296,6 +296,15 @@ details.disc summary{cursor:pointer;font-weight:700;color:var(--mute);padding:8p
 .firma{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap;font-size:13px;color:#506176;border-top:1px solid #e2e7ee;padding-top:14px}
 .firma b{color:#0F1B2A;font-size:15px;display:block}
 .ractions{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+.pdfrep{border:0;border-radius:0;box-shadow:none;font-size:13px}
+.pdfrep .rh{padding:16px 22px}.pbk{padding:9px 22px}.pbk h4{margin:4px 0 8px;font-size:13px;font-weight:800;color:#2069A4;text-transform:uppercase;letter-spacing:.04em}
+.ptxt{margin:0;font-size:13px;line-height:1.55}.pmini{margin:8px 0 0;font-size:12px;color:#506176}
+.pmap{display:flex;gap:28px;align-items:center}.pcar{flex:none;width:150px}
+.prow{display:grid;grid-template-columns:64px minmax(0,1fr) 70px 110px;gap:12px;align-items:start;padding:8px 0;border-bottom:1px solid #e2e7ee;font-size:12.5px;line-height:1.4}
+.prow img{width:64px;height:48px;object-fit:cover;border-radius:4px;display:block}.prow i{color:#506176;font-style:normal}.prow .r{text-align:right;font-weight:700}
+.prow.ph{font-size:11px;color:#506176;font-weight:700;border-bottom:1.5px solid #0F1B2A;padding:4px 0}
+.prow.pck{grid-template-columns:200px 70px minmax(0,1fr)}
+.pgal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.pgal figure{margin:0;font-size:11px;color:#506176}.pgal img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;display:block;margin-bottom:3px}
 </style>
 
 <script>
@@ -708,28 +717,54 @@ function paneInforme(el){const p=S.cur;const vk=verK(p);
   const id=p.id;S.list=S.list.filter(x=>x.id!==id);clearTimeout(saveT);if(S.db)S.db.doc('peritajes/'+id).delete().catch(()=>{});else localSave();S.cur=null;go('lista');toast('Peritaje borrado')};
  $('#dl')&&($('#dl').onclick=descargar);
  bindNav(el)}
-function cargarLib(){return window.html2pdf?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='/vendor/html2pdf.bundle.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('No se pudo cargar el generador de PDF'));document.head.appendChild(sc)})}
+const LIBS=['/vendor/html2canvas.min.js','/vendor/jspdf.umd.min.js'];
+function cargarLib(){return Promise.all(LIBS.map((u,i)=>(i?window.jspdf:window.html2canvas)?0:new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=u;sc.onload=ok;sc.onerror=()=>no(new Error('No se pudo cargar el generador de PDF'));document.head.appendChild(sc)})))}
+/* El PDF se arma por bloques: cada bloque entra entero en una hoja (nunca se corta una fila, el mapa o una foto) */
+function pdfBlocks(p,img,logo){const t=toma(p);const[vc,vt]=VER[verK(p)];const B=[];const add=(html,k='b')=>B.push({html,k});
+ const D=(l,v)=>v?`<div><span>${l}</span><b>${esc(v)}</b></div>`:'';
+ add(`<div class="rh"><img src="${esc(logo)}" alt=""><div class="t"><b>PERITAJES</b><span>by Abel Fernández · Informe de peritaje</span></div></div>`);
+ add(`<div class="pbk"><h4>Vehículo</h4><div class="rdat">${D('Vehículo',vdesc(p))}${D('Patente',p.v.dominio)}${D('Kilometraje',p.v.km&&p.v.km+' km')}${D('Color',p.v.color)}${D('Combustible',p.v.combustible)}${D('Caja',p.v.caja)}${D('Chasis',p.v.vin)}${D('Motivo',p.v.motivo)}${D('Cliente',p.cli.nombre)}${D('Fecha',fdate(p.creado))}${D('Perito',p.perito)}</div></div>`);
+ add(`<div class="pbk"><div class="verd ${vc}">Dictamen: ${vt}</div>${p.toma.version?`<p class="pmini">Versión InfoAuto: ${esc(p.toma.version)}</p>`:''}</div>`);
+ if(p.conclusion){const ps=p.conclusion.split(/\n+/).filter(x=>x.trim());ps.forEach((x,i)=>add(`<div class="pbk">${i?'':'<h4>Conclusión del perito</h4>'}<p class="ptxt">${esc(x)}</p></div>`))}
+ const C=conf(p),cnt=s=>C.filter(h=>h.sev===s).length;
+ add(`<div class="pbk"><h4>Arreglos (${C.length})</h4><div class="pmap"><div class="pcar">${carSVG(p,'carmap')}</div><div class="rtot" style="flex:1">
+  <div><span><span class="sev leve">Leve</span></span><b>${cnt('leve')}</b></div><div><span><span class="sev media">Media</span></span><b>${cnt('media')}</b></div><div><span><span class="sev grave">Grave</span></span><b>${cnt('grave')}</b></div>
+  <div class="f"><span>Total reacondicionamiento</span><span>${money(totArr(p))}</span></div></div></div></div>`);
+ if(C.length){add(`<div class="pbk"><div class="prow ph"><span></span><span>Zona y detalle</span><span>Sev.</span><span class="r">Costo</span></div></div>`,'thead');
+  C.forEach(h=>{const f=p.fotos.find(x=>x.id===h.foto);add(`<div class="pbk"><div class="prow"><span>${f?`<img src="${esc(img(f))}" alt="">`:''}</span><span><b>${esc(ZONAS[h.zona]||h.zona)}</b>${h.tipo?` · ${esc(h.tipo)}`:''}<br>${esc(h.desc)}${h.accion?`<br><i>${esc(h.accion)}</i>`:''}</span><span><span class="sev ${h.sev}">${h.sev}</span></span><span class="r">${money(h.costo)}</span></div></div>`,'row')})}
+ const ckBad=CHECK.flatMap(g=>g[1]).filter(([k])=>p.ck[k]&&p.ck[k]!=='ok');const nOk=Object.values(p.ck).filter(v=>v==='ok').length;
+ add(`<div class="pbk"><h4>Checklist</h4><p class="pmini" style="margin:0">${nOk} ítems OK${ckBad.length?` · ${ckBad.length} con observaciones`:''}</p></div>`);
+ ckBad.forEach(([k,l])=>add(`<div class="pbk"><div class="prow pck"><span>${esc(l)}</span><span><span class="sev ${p.ck[k]==='mal'?'grave':'leve'}">${p.ck[k]==='mal'?'Mal':'Obs.'}</span></span><span>${esc(p.cko[k]||'')}</span></div></div>`));
+ add(`<div class="pbk"><h4>Costos y toma</h4><div class="rtot"><div><span>Total reacondicionamiento</span><b>${money(totArr(p))}</b></div>
+ ${t?`<div><span>Precio InfoAuto</span><span>${money(t.P)}</span></div><div><span>Descuento por rango (${t.pct} %)</span><span>− ${money(t.P-t.base)}</span></div><div><span>Depreciación por km (${t.kp} %)</span><span>− ${money(t.kmd)}</span></div><div><span>Arreglos</span><span>− ${money(t.arr)}</span></div>${t.aj?`<div><span>Ajuste</span><span>${t.aj<0?'− ':'+ '}${money(Math.abs(t.aj))}</span></div>`:''}<div class="f"><span>Oferta de toma</span><span>${money(t.final)}</span></div>`:''}</div></div>`);
+ if(p.fotos.length){for(let i=0;i<p.fotos.length;i+=4){const fs=p.fotos.slice(i,i+4);add(`<div class="pbk">${i?'':`<h4>Fotos (${p.fotos.length})</h4>`}<div class="pgal">${fs.map(f=>`<figure><img src="${esc(img(f))}" alt="">${esc(SLOTL[f.slot]||'Detalle')}</figure>`).join('')}</div></div>`)}}
+ add(`<div class="pbk"><div class="firma" style="flex-wrap:nowrap"><div>Costos de arreglos estimados; los sugeridos por IA fueron revisados por el perito.</div><div style="text-align:right;flex:none"><b>${esc(p.perito)}</b>Perito · Tutu Automotores</div></div></div>`);
+ return B}
+async function svgAImagen(root){for(const el of root.querySelectorAll('svg *')){const cs=getComputedStyle(el);el.setAttribute('fill',cs.fill);el.setAttribute('stroke',cs.stroke);el.setAttribute('stroke-width',cs.strokeWidth);if(el.tagName==='text'){el.setAttribute('font-family','Arial, sans-serif');el.setAttribute('font-weight','700');el.setAttribute('font-size','9')}}
+ for(const svg of root.querySelectorAll('svg')){const W=150,H=300;svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('xmlns','http://www.w3.org/2000/svg');svg.querySelectorAll('title').forEach(t=>t.remove());
+  const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));await im.decode();
+  const c=document.createElement('canvas');c.width=W*3;c.height=H*3;const g=c.getContext('2d');g.scale(3,3);g.drawImage(im,0,0,W,H);
+  const out=document.createElement('img');out.src=c.toDataURL('image/png');out.style.cssText=`width:${W}px;height:${H}px;display:block`;svg.replaceWith(out)}}
 async function descargar(){const p=S.cur;const b=$('#dl');b.disabled=true;b.innerHTML='<span class="spin"></span>Armando PDF…';let wrap;
  try{await cargarLib();
   const toData=async u=>{try{const r=await fetch(u);return await b2d(await r.blob())}catch{return''}};
-  const map={};for(const f of p.fotos){try{const bl=await blobOf(f);const im=await createImageBitmap(bl);const s=Math.min(1,1000/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);map[f.id]=c.toDataURL('image/jpeg',.8)}catch{map[f.id]=''}}
+  const map={};for(const f of p.fotos){try{const bl=await blobOf(f);const im=await createImageBitmap(bl);const s=Math.min(1,900/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);map[f.id]=c.toDataURL('image/jpeg',.8)}catch{map[f.id]=''}}
   const logo=await toData('logo-blanco.png');
-  wrap=document.createElement('div');wrap.className='pdfw';wrap.style.cssText='position:fixed;left:-12000px;top:0;width:794px;background:#fff;color-scheme:light';
-  wrap.innerHTML=`<article class="rep">${reportHTML(p,f=>map[f.id]||'',logo)}</article>`;
-  document.body.appendChild(wrap);
-  // ajustes para la hoja A4 (en línea, porque el generador copia solo el informe)
-  wrap.querySelector('.rep').style.cssText='border:0;border-radius:0;box-shadow:none';
-  wrap.querySelectorAll('.firma').forEach(e=>e.style.flexWrap='nowrap');wrap.querySelectorAll('.rgal').forEach(e=>e.style.gridTemplateColumns='repeat(4,1fr)');wrap.querySelectorAll('.rmapw').forEach(e=>e.style.gridTemplateColumns='170px minmax(0,1fr)');
-  // los dibujos SVG pierden los estilos al pasar a imagen: les fijo los colores
-  for(const el of wrap.querySelectorAll('svg *')){const cs=getComputedStyle(el);el.setAttribute('fill',cs.fill);el.setAttribute('stroke',cs.stroke);el.setAttribute('stroke-width',cs.strokeWidth);if(el.tagName==='text'){el.setAttribute('font-family','Arial, sans-serif');el.setAttribute('font-weight','700');el.setAttribute('font-size','9')}}
-  for(const svg of wrap.querySelectorAll('svg')){const W=170,H=340;svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('xmlns','http://www.w3.org/2000/svg');svg.querySelectorAll('title').forEach(t=>t.remove());
-   const src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
-   const im=new Image();im.src=src;await im.decode();const c=document.createElement('canvas');c.width=W*3;c.height=H*3;const g=c.getContext('2d');g.scale(3,3);g.drawImage(im,0,0,W,H);
-   const out=document.createElement('img');out.src=c.toDataURL('image/png');out.style.cssText=`width:${W}px;height:${H}px;display:block`;svg.replaceWith(out)}
+  const blocks=pdfBlocks(p,f=>map[f.id]||'',logo);
+  wrap=document.createElement('div');wrap.style.cssText='position:fixed;left:-12000px;top:0;width:760px;background:#fff;color-scheme:light;-webkit-text-size-adjust:100%;text-size-adjust:100%';
+  wrap.innerHTML=`<article class="rep pdfrep">${blocks.map((x,i)=>`<div data-b="${i}">${x.html}</div>`).join('')}</article>`;
+  document.body.appendChild(wrap);await svgAImagen(wrap);
   await document.fonts?.ready;await Promise.all([...wrap.querySelectorAll('img')].map(im=>im.complete?0:new Promise(r=>{im.onload=im.onerror=r})));
+  const{jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4',orientation:'portrait'});
+  const PW=210,PH=297,M=10,TOP=10,BOT=PH-14,CW=PW-2*M;let y=TOP,thead=null,primera=true;
+  const shot=async el=>{const c=await html2canvas(el,{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false});return{d:c.toDataURL('image/jpeg',.88),h:c.height/c.width*CW}};
+  for(let i=0;i<blocks.length;i++){const el=wrap.querySelector(`[data-b="${i}"]`);const s=await shot(el);if(blocks[i].k==='thead')thead=s;
+   let h=s.h;if(h>BOT-TOP)h=BOT-TOP;// bloque más alto que una hoja: se achica
+   if(y+h>BOT&&!primera){doc.addPage();y=TOP;if((blocks[i].k==='row')&&thead){doc.addImage(thead.d,'JPEG',M,y,CW,thead.h);y+=thead.h}}
+   doc.addImage(s.d,'JPEG',M,y,CW,h);y+=h;primera=false}
+  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(80,97,118);doc.text(`Peritajes by Abel Fernández · ${vdesc(p)}${p.v.dominio?' · '+p.v.dominio.toUpperCase():''}`,M,PH-7);doc.text(`Página ${i} de ${n}`,PW-M,PH-7,{align:'right'})}
   const name=`Peritaje ${(p.v.dominio||vdesc(p)).replace(/[^\w áéíóúñÁÉÍÓÚÑ-]/g,'').trim()} ${p.fecha}.pdf`;
-  const blob=await html2pdf().set({margin:[8,8,10,8],filename:name,image:{type:'jpeg',quality:.9},html2canvas:{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','figure','.verd','.rtot','.firma','.rdat','h4']}}).from(wrap.querySelector('.rep')).outputPdf('blob');
-  await S.downloads.save({filename:name,data:new Blob([blob],{type:'application/pdf'})});toast('PDF descargado')}
+  await S.downloads.save({filename:name,data:new Blob([doc.output('blob')],{type:'application/pdf'})});toast('PDF descargado')}
  catch(e){console.warn(e);if(e?.code!=='dismissed'&&e?.code!=='declined')toast(e?.message?.includes('generador')?e.message:'No se pudo armar el PDF')}
  wrap?.remove();b.disabled=false;b.innerHTML=ic('download')+'Descargar PDF'}
 
