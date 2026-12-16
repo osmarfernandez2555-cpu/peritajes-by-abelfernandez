@@ -183,6 +183,7 @@ textarea.inp{min-height:120px;resize:vertical;line-height:1.5}
 .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,calc(50% - 6px)),1fr));gap:12px}
 @media(max-width:560px){.slot .hint{display:none}.slot .lab{font-size:13px}}
 .slot{position:relative;border:1.5px dashed var(--line);border-radius:12px;background:var(--card);aspect-ratio:4/3;display:grid;place-items:center;text-align:center;padding:10px;overflow:hidden}
+.slot:not(.has){aspect-ratio:auto;min-height:150px}
 .slot.has{border-style:solid;padding:0}
 .slot img{width:100%;height:100%;object-fit:cover;display:block}
 .slot .lab{font-weight:800;font-size:14px}
@@ -305,18 +306,19 @@ const IC={camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2
 const ic=n=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 
 /* ---------- catálogos ---------- */
-const ZONAS={paragolpes_del:'Paragolpes delantero',capot:'Capot',parabrisas:'Parabrisas',techo:'Techo',luneta:'Luneta',baul:'Baúl / portón',paragolpes_tras:'Paragolpes trasero',guardabarro_del_izq:'Guardabarro del. izq.',puerta_del_izq:'Puerta del. izq.',puerta_tras_izq:'Puerta tras. izq.',guardabarro_tras_izq:'Guardabarro tras. izq.',guardabarro_del_der:'Guardabarro del. der.',puerta_del_der:'Puerta del. der.',puerta_tras_der:'Puerta tras. der.',guardabarro_tras_der:'Guardabarro tras. der.',neumaticos:'Neumáticos y llantas',opticas:'Ópticas y faros',espejos:'Espejos',interior:'Interior',motor:'Motor',tren_inferior:'Tren inferior / suspensión',electrico:'Eléctrico',documentacion:'Documentación',otro:'Otro'};
+const ZONAS={paragolpes_del:'Paragolpes delantero',capot:'Capot',parabrisas:'Parabrisas',techo:'Techo',luneta:'Luneta',baul:'Baúl / portón',paragolpes_tras:'Paragolpes trasero',guardabarro_del_izq:'Guardabarro del. izq.',puerta_del_izq:'Puerta del. izq.',puerta_tras_izq:'Puerta tras. izq.',guardabarro_tras_izq:'Guardabarro tras. izq.',guardabarro_del_der:'Guardabarro del. der.',puerta_del_der:'Puerta del. der.',puerta_tras_der:'Puerta tras. der.',guardabarro_tras_der:'Guardabarro tras. der.',neumaticos:'Neumáticos y llantas',opticas:'Ópticas y faros',espejos:'Espejos',interior:'Interior',motor:'Motor',tren_inferior:'Tren inferior / suspensión',electrico:'Eléctrico',escaner:'Escáner (códigos de falla)',otro:'Otro'};
 const MAPZ=['paragolpes_del','capot','parabrisas','techo','luneta','baul','paragolpes_tras','guardabarro_del_izq','puerta_del_izq','puerta_tras_izq','guardabarro_tras_izq','guardabarro_del_der','puerta_del_der','puerta_tras_der','guardabarro_tras_der','neumaticos'];
 const SLOTS=[
  ['frente','Frente','De frente, auto entero'],['d_izq','3/4 delantero izq.','Esquina del conductor'],['lat_izq','Lateral izquierdo','Todo el costado'],['t_izq','3/4 trasero izq.','Esquina trasera'],['trasera','Trasera','De atrás, auto entero'],['t_der','3/4 trasero der.','Esquina trasera'],['lat_der','Lateral derecho','Todo el costado'],['d_der','3/4 delantero der.','Esquina del acompañante'],
  ['tablero','Tablero (km)','Contacto puesto, testigos'],['int_del','Interior delantero','Butacas y volante'],['int_tras','Interior trasero','Asientos traseros'],['motor','Motor','Capot abierto'],['baul','Baúl','Abierto, con auxilio'],['neum','Neumáticos','Banda de rodamiento'],['vin','Chasis / VIN','Grabado o chapa'],['extra','Detalle extra','Cualquier daño puntual']];
-const SLOTL=Object.fromEntries(SLOTS.map(s=>[s[0],s[1]]));
+const SLOTL={...Object.fromEntries(SLOTS.map(s=>[s[0],s[1]])),escaner:'Escáner'};
 const CHECK=[
  ['Mecánica',[['arranque','Arranque y ralentí'],['ruidos','Ruidos de motor'],['perdidas','Pérdidas de aceite / agua'],['humo','Humo en escape'],['caja','Caja y embrague'],['frenos','Frenos'],['tren','Tren delantero / suspensión'],['direccion','Dirección']]],
  ['Eléctrico y confort',[['luces','Luces y giros'],['testigos','Tablero y testigos'],['ac','Aire acondicionado / calefacción'],['vidrios','Levantavidrios y cierre'],['bateria','Batería'],['multimedia','Multimedia / estéreo']]],
  ['Interior',[['tapizado','Tapizados'],['volante','Volante y palanca'],['olor','Olores / humedad'],['cinturones','Cinturones de seguridad']]],
  ['Neumáticos',[['n_del','Delanteros'],['n_tras','Traseros'],['auxilio','Auxilio, gato y llave']]],
- ['Documentación',[['titulo','Título'],['cedula','Cédula'],['vpol','Verificación policial'],['vtv','VTV / ITV'],['deudas','Patentes y multas'],['llaves','Duplicado de llave'],['service','Manual y services']]]];
+ ['Escáner',[['dtc','Códigos de falla (DTC)'],['testigos_esc','Testigos que no se apagan']]]];
+const MULTI=['extra','escaner'];
 const MOTIVOS=['Permuta','Consignación','Compra directa'];
 
 /* ---------- estado ---------- */
@@ -452,7 +454,7 @@ async function shrink(file,max=1600,q=.82){const url=URL.createObjectURL(file);c
 const b2d=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)});
 async function addFoto(slot,file){const p=S.cur;let blob;try{blob=await shrink(file)}catch{toast('No pude leer esa imagen');return}
  const f={id:uid(),slot,t:Date.now()};S.blobs[f.id]={blob,url:URL.createObjectURL(blob)};
- if(slot!=='extra'){const old=p.fotos.find(x=>x.slot===slot);if(old){p.fotos=p.fotos.filter(x=>x!==old);p.h=p.h.filter(h=>h.foto!==old.id||h.ok===true)}}
+ if(!MULTI.includes(slot)){const old=p.fotos.find(x=>x.slot===slot);if(old){p.fotos=p.fotos.filter(x=>x!==old);p.h=p.h.filter(h=>h.foto!==old.id||h.ok===true)}}
  p.fotos.push(f);touch();renderFotos();
  if(S.assets){try{const r=await S.assets.upload(blob);f.asset=r.id;touch()}catch(e){console.warn(e);f.data=await b2d(await shrink(file,700,.6));touch();toast('La foto quedó guardada en baja calidad')}}
  else{f.data=await b2d(await shrink(file,700,.6));touch()}
@@ -463,9 +465,12 @@ function paneFotos(el){el.innerHTML=`<div class="card pane"><h3>Fotos guiadas</h
  <div class="fbar">${S.sample?`<button class="btn pri" id="anAll">${ic('spark')}Analizar fotos pendientes</button>
  <label class="chip" style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="autoIA" ${S.autoIA?'checked':''}> Analizar al subir</label>`:'<p class="note">La detección con IA no está disponible en esta vista. Podés cargar fotos y hallazgos a mano.</p>'}
  <label class="btn" style="cursor:pointer">${ic('image')}Subir varias<input type="file" accept="image/*" multiple id="multi" hidden></label></div>
- <div class="slots" id="slots"></div>${navBtns()}</div>`;
+ <div class="slots" id="slots"></div>
+ <h3 style="margin-top:24px">Fotos del escáner</h3>
+ <p class="mute small" style="margin-top:-4px">Sacale foto a la pantalla del escáner con los códigos de falla. La IA lee cada código, explica qué es y estima el arreglo. Podés subir todas las pantallas que haga falta.</p>
+ <div class="slots" id="scan"></div>${navBtns()}</div>`;
  renderFotos();
- $('#multi').onchange=async e=>{const fs=[...e.target.files];for(const file of fs){const libre=SLOTS.find(s=>s[0]!=='extra'&&!S.cur.fotos.some(f=>f.slot===s[0]));await addFoto(libre?libre[0]:'extra',file)}e.target.value=''};
+ $('#multi').onchange=async e=>{const fs=[...e.target.files];for(const file of fs){const libre=SLOTS.find(s=>!MULTI.includes(s[0])&&!S.cur.fotos.some(f=>f.slot===s[0]));await addFoto(libre?libre[0]:'extra',file)}e.target.value=''};
  $('#anAll')&&($('#anAll').onclick=async()=>{const pend=S.cur.fotos.filter(f=>!f.ia||f.ia.st==='err');if(!pend.length){toast('Todas las fotos ya están analizadas');return}for(const f of pend)await analizar(f)});
  $('#autoIA')&&($('#autoIA').onchange=e=>{S.autoIA=e.target.checked});
  bindNav(el)}
@@ -475,14 +480,15 @@ function renderFotos(){const box=$('#slots');if(!box)return;const p=S.cur;
   <label title="Sacar foto">${ic('camera')}<input type="file" accept="image/*" capture="environment" data-slot="${key}"></label>
   <label title="Elegir de la galería">${ic('image')}<input type="file" accept="image/*" data-slot="${key}"></label></div></div></div>`;
   const ia=f.ia;const nh=p.h.filter(h=>h.foto===f.id&&h.ok!==false).length;
-  const bd=!ia?'':ia.st==='run'?`<span class="badge"><span class="spin"></span>Analizando</span>`:ia.st==='err'?`<span class="badge dmg">Error IA</span>`:nh?`<span class="badge dmg">${nh} daño${nh>1?'s':''}</span>`:`<span class="badge ok">${ic('check')}Sin daños</span>`;
+  const bd=!ia?'':ia.st==='run'?`<span class="badge"><span class="spin"></span>Analizando</span>`:ia.st==='err'?`<span class="badge dmg">Error IA</span>`:nh?`<span class="badge dmg">${nh} ${key==='escaner'?'código':'daño'}${nh>1?'s':''}</span>`:`<span class="badge ok">${ic('check')}${key==='escaner'?'Sin códigos':'Sin daños'}</span>`;
   return`<div class="slot has"><img src="${esc(fotoURL(f))}" alt="${esc(lab)}" loading="lazy">${bd}<div class="ov"><b>${esc(lab)}</b>
   ${S.sample&&(!ia||ia.st!=='run')?`<button data-an="${f.id}" title="Analizar con IA" aria-label="Analizar con IA">${ic('spark')}</button>`:''}
   <button data-del="${f.id}" title="Quitar foto" aria-label="Quitar foto">${ic('trash')}</button></div></div>`};
- box.innerHTML=SLOTS.filter(s=>s[0]!=='extra').map(([k,l,h])=>cell(k,l,h,p.fotos.find(f=>f.slot===k))).join('')+extras.map(f=>cell('extra','Detalle extra','',f)).join('')+cell('extra','Detalle extra','Agregá todos los que quieras',null);
- $$('input[data-slot]',box).forEach(i=>i.onchange=e=>{const fl=e.target.files[0];if(fl)addFoto(i.dataset.slot,fl)});
- $$('[data-an]',box).forEach(b=>b.onclick=()=>analizar(p.fotos.find(f=>f.id===b.dataset.an)));
- $$('[data-del]',box).forEach(b=>b.onclick=()=>{if(b.dataset.sure){const id=b.dataset.del;p.fotos=p.fotos.filter(f=>f.id!==id);p.h=p.h.filter(h=>h.foto!==id||h.ok===true);touch();renderFotos()}else{b.dataset.sure=1;b.innerHTML='¿Sí?';b.style.minWidth='48px';b.style.background='#b22c21';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.innerHTML=ic('trash');b.style.background=''}},2500)}});
+ box.innerHTML=SLOTS.filter(s=>!MULTI.includes(s[0])).map(([k,l,h])=>cell(k,l,h,p.fotos.find(f=>f.slot===k))).join('')+extras.map(f=>cell('extra','Detalle extra','',f)).join('')+cell('extra','Detalle extra','Agregá todos los que quieras',null);
+ const sc=$('#scan');if(sc)sc.innerHTML=p.fotos.filter(f=>f.slot==='escaner').map((f,i)=>cell('escaner','Escáner '+(i+1),'',f)).join('')+cell('escaner','Pantalla del escáner','Códigos de falla, uno o varios',null);
+ $$('#slots input[data-slot],#scan input[data-slot]').forEach(i=>i.onchange=e=>{const fl=e.target.files[0];if(fl)addFoto(i.dataset.slot,fl)});
+ $$('#slots [data-an],#scan [data-an]').forEach(b=>b.onclick=()=>analizar(p.fotos.find(f=>f.id===b.dataset.an)));
+ $$('#slots [data-del],#scan [data-del]').forEach(b=>b.onclick=()=>{if(b.dataset.sure){const id=b.dataset.del;p.fotos=p.fotos.filter(f=>f.id!==id);p.h=p.h.filter(h=>h.foto!==id||h.ok===true);touch();renderFotos()}else{b.dataset.sure=1;b.innerHTML='¿Sí?';b.style.minWidth='48px';b.style.background='#b22c21';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.innerHTML=ic('trash');b.style.background=''}},2500)}});
 }
 
 /* IA */
@@ -490,7 +496,11 @@ function refs(){const r=[];if(S.precios.pano)r.push(`un paño de chapa y pintura
 const JSONH=`{"zona": una de [${Object.keys(ZONAS).join(', ')}], "tipo": "rayón | abolladura | golpe | óxido | pintura distinta / repintado | pieza desalineada | rotura | desgaste | testigo encendido | pérdida | otro", "sev": "leve | media | grave", "desc": "frase corta y concreta de lo que se ve", "accion": "qué hay que hacer: pulido, retoque, chapa y pintura, reemplazo, alineación, etc.", "costo": número en pesos argentinos}`;
 async function analizar(f){if(!S.sample||!f)return;const p=S.cur;f.ia={st:'run'};renderFotos();
  try{const blob=await blobOf(f);const lim=await S.sample.limits?.();if(lim&&!lim.images)throw{code:'no_images',message:'Esta vista no permite enviar imágenes a la IA'};
-  const prompt=`Sos perito de autos usados de una concesionaria de Córdoba, Argentina. Revisás la foto "${SLOTL[f.slot]||'detalle'}" de un ${vdesc(p)}${p.v.color?', color '+p.v.color:''}.
+  const prompt=f.slot==='escaner'?`Sos técnico de diagnóstico automotor de una concesionaria de Córdoba, Argentina. La foto es la pantalla de un escáner OBD conectado a un ${vdesc(p)}.
+Leé cada código de falla que se vea (DTC, por ejemplo P0301, P0420, U0100, C0035, B0001) con su descripción y su estado si aparece (actual / confirmado, pendiente, permanente o histórico). No inventes códigos: si la pantalla no se lee bien o no hay códigos, decilo en "resumen" y no agregues hallazgos.
+Por cada código armá un hallazgo con zona "escaner", tipo = el código (ej. "P0301"), desc = qué significa en castellano simple y la causa más probable, accion = qué hay que revisar o reparar, sev = "leve" si es histórico o pendiente sin síntomas, "grave" si compromete motor, caja, frenos, ABS o airbag, y "media" en los demás casos. Estimá el costo de diagnóstico y reparación en pesos argentinos a valores actuales de taller de Córdoba${refs()}.
+Si la pantalla muestra el kilometraje, informalo.
+Respondé SOLO con JSON: {"resumen": "una oración", "km": número o null, "hallazgos": [${JSONH}]}`:`Sos perito de autos usados de una concesionaria de Córdoba, Argentina. Revisás la foto "${SLOTL[f.slot]||'detalle'}" de un ${vdesc(p)}${p.v.color?', color '+p.v.color:''}.
 Detectá SOLO anomalías que realmente se vean: rayones, abolladuras, golpes, óxido, diferencias de tono o repintados, paños desalineados o luces de paño desparejas, roturas de ópticas, vidrios o espejos, llantas raspadas, desgaste de neumáticos, desgaste o roturas de tapizado y volante, testigos encendidos en el tablero, pérdidas o suciedad de aceite en el motor. No inventes daños: si la foto no deja ver bien, decilo en "resumen" y no agregues hallazgos. Si se ve el odómetro, leé el kilometraje.
 Para cada hallazgo estimá el costo de reparación en pesos argentinos a valores actuales de taller de Córdoba${refs()}.
 Respondé SOLO con JSON: {"resumen": "una oración", "km": número o null, "hallazgos": [${JSONH}]}`;
@@ -579,7 +589,7 @@ function paneCheck(el){const p=S.cur;el.innerHTML=`<div class="card pane"><h3>Ch
  ${navBtns()}</div>`;
  $$('[data-ck]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.ck;p.ck[k]=p.ck[k]===b.dataset.v?undefined:b.dataset.v;if(!p.ck[k])delete p.ck[k];touch();const y=window.scrollY;renderEd();window.scrollTo({top:y})});
  $$('[data-cko]',el).forEach(i=>i.oninput=()=>{p.cko[i.dataset.cko]=i.value;touch()});
- $$('[data-cka]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.cka;const g=CHECK.find(g=>g[1].some(i=>i[0]===k))[0];const zona=g==='Mecánica'?(k==='tren'||k==='direccion'?'tren_inferior':'motor'):g==='Eléctrico y confort'?'electrico':g==='Interior'?'interior':g==='Neumáticos'?'neumaticos':'documentacion';
+ $$('[data-cka]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.cka;const g=CHECK.find(g=>g[1].some(i=>i[0]===k))[0];const zona=g==='Mecánica'?(k==='tren'||k==='direccion'?'tren_inferior':'motor'):g==='Eléctrico y confort'?'electrico':g==='Interior'?'interior':g==='Neumáticos'?'neumaticos':'escaner';
   const h=mkH({zona,desc:b.dataset.l+(p.cko[k]?': '+p.cko[k]:''),sev:p.ck[k]==='mal'?'media':'leve',costo:0},'manual',null,true);h.org='check';h.ck=k;p.h.push(h);touch();S.step=3;renderEd();setTimeout(()=>{const i=$(`[data-c="${h.id}"]`);i?.scrollIntoView({block:'center'});i?.focus()},60)});
  bindNav(el)}
 
