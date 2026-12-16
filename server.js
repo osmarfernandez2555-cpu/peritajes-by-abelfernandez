@@ -1,0 +1,129 @@
+// Peritajes by Abel Fernández — servidor para Railway
+// Guarda peritajes y fotos (PostgreSQL, o archivos si no hay base) y conecta la IA de Claude.
+const express = require('express');
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+
+const PORT = process.env.PORT || 3000;
+const APP_TOKEN = process.env.APP_TOKEN || '';
+const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || '';
+const MODELO = process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-6';
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+
+// ===================== almacenamiento =====================
+let pool = null;
+const store = {};
+
+if (process.env.DATABASE_URL) {
+  const { Pool } = require('pg');
+  pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: /localhost|127\.0\.0\.1|railway\.internal/.test(process.env.DATABASE_URL) ? false : { rejectUnauthorized: false }
+  });
+  store.init = async () => {
+    await pool.query(`CREATE TABLE IF NOT EXISTS per_docs (path TEXT PRIMARY KEY, col TEXT NOT NULL, data JSONB NOT NULL, actualizado BIGINT NOT NULL)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS per_docs_col ON per_docs (col)`);
+    await pool.query(`CREATE TABLE IF NOT EXISTS per_fotos (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data BYTEA NOT NULL, creado BIGINT NOT NULL)`);
+  };
+  store.getDoc = async p => (await pool.query('SELECT data FROM per_docs WHERE path=$1', [p])).rows[0]?.data ?? null;
+  store.setDoc = async (p, col, data) => pool.query(
+    `INSERT INTO per_docs (path,col,data,actualizado) VALUES ($1,$2,$3,$4)
+     ON CONFLICT (path) DO UPDATE SET data=EXCLUDED.data, actualizado=EXCLUDED.actualizado`, [p, col, data, Date.now()]);
+  store.delDoc = async p => pool.query('DELETE FROM per_docs WHERE path=$1', [p]);
+  store.listCol = async col => (await pool.query('SELECT data FROM per_docs WHERE col=$1 ORDER BY actualizado DESC', [col])).rows.map(r => r.data);
+  store.putFoto = async (id, mime, buf) => pool.query('INSERT INTO per_fotos (id,mime,data,creado) VALUES ($1,$2,$3,$4)', [id, mime, buf, Date.now()]);
+  store.getFoto = async id => (await pool.query('SELECT mime,data FROM per_fotos WHERE id=$1', [id])).rows[0] || null;
+} else {
+  // Sin base de datos: archivos en DATA_DIR (en Railway conviene un Volume montado ahí).
+  const dDocs = path.join(DATA_DIR, 'docs'), dFotos = path.join(DATA_DIR, 'fotos');
+  const f = p => path.join(dDocs, encodeURIComponent(p) + '.json');
+  store.init = async () => { fs.mkdirSync(dDocs, { recursive: true }); fs.mkdirSync(dFotos, { recursive: true }); };
+  store.getDoc = async p => { try { return JSON.parse(fs.readFileSync(f(p), 'utf8')).data; } catch (e) { return null; } };
+  store.setDoc = async (p, col, data) => fs.writeFileSync(f(p), JSON.stringify({ col, data, actualizado: Date.now() }));
+  store.delDoc = async p => { try { fs.unlinkSync(f(p)); } catch (e) {} };
+  store.listCol = async col => fs.readdirSync(dDocs).map(n => { try { return JSON.parse(fs.readFileSync(path.join(dDocs, n), 'utf8')); } catch (e) { return null; } })
+    .filter(x => x && x.col === col).sort((a, b) => b.actualizado - a.actualizado).map(x => x.data);
+  store.putFoto = async (id, mime, buf) => { fs.writeFileSync(path.join(dFotos, id), buf); fs.writeFileSync(path.join(dFotos, id + '.mime'), mime); };
+  store.getFoto = async id => { try { return { data: fs.readFileSync(path.join(dFotos, id)), mime: fs.readFileSync(path.join(dFotos, id + '.mime'), 'utf8') }; } catch (e) { return null; } };
+}
+
+// Solo se permiten estas colecciones y rutas simples (ej.: peritajes/abc123, config/precios)
+const COLS = new Set(['peritajes', 'config']);
+const rutaValida = p => /^[a-z]+\/[A-Za-z0-9_-]{1,64}$/.test(p) && COLS.has(p.split('/')[0]);
+
+// ===================== app =====================
+const app = express();
+app.disable('x-powered-by');
+
+const auth = (req, res, next) => {
+  if (!APP_TOKEN) return next();
+  if (req.get('x-api-key') === APP_TOKEN) return next();
+  res.status(401).json({ ok: false, error: 'Clave inválida', code: 'token' });
+};
+const h = fn => async (req, res) => {
+  try { res.json({ ok: true, ...(await fn(req, res)) }); }
+  catch (e) { console.error('[api]', req.method, req.path, e.message); res.status(e.status || 500).json({ ok: false, error: e.message }); }
+};
+const err = (m, status = 400) => Object.assign(new Error(m), { status });
+
+app.get('/api/estado', auth, h(async () => ({ ia: !!ANTHROPIC_API_KEY, modelo: MODELO, base: pool ? 'postgres' : 'archivos' })));
+
+app.get('/api/col/:col', auth, h(async req => {
+  if (!COLS.has(req.params.col)) throw err('Colección no permitida');
+  return { docs: await store.listCol(req.params.col) };
+}));
+app.get('/api/doc/:col/:id', auth, h(async req => {
+  const p = req.params.col + '/' + req.params.id; if (!rutaValida(p)) throw err('Ruta no permitida');
+  const data = await store.getDoc(p); return { exists: data != null, data };
+}));
+app.put('/api/doc/:col/:id', auth, express.json({ limit: '5mb' }), h(async req => {
+  const p = req.params.col + '/' + req.params.id; if (!rutaValida(p)) throw err('Ruta no permitida');
+  if (!req.body || typeof req.body !== 'object') throw err('Datos vacíos');
+  await store.setDoc(p, req.params.col, req.body); return {};
+}));
+app.delete('/api/doc/:col/:id', auth, h(async req => {
+  const p = req.params.col + '/' + req.params.id; if (!rutaValida(p)) throw err('Ruta no permitida');
+  await store.delDoc(p); return {};
+}));
+
+// Fotos: se suben como imagen y se ven en /_blob/:id (el id es aleatorio y largo)
+app.post('/api/fotos', auth, express.raw({ type: 'image/*', limit: '20mb' }), h(async req => {
+  if (!Buffer.isBuffer(req.body) || !req.body.length) throw err('Foto vacía');
+  const mime = /^image\/(jpeg|png|webp|gif)$/.test(req.get('content-type')) ? req.get('content-type') : 'image/jpeg';
+  const id = crypto.randomBytes(16).toString('hex');
+  await store.putFoto(id, mime, req.body);
+  return { id };
+}));
+app.get('/_blob/:id', async (req, res) => {
+  if (!/^[a-f0-9]{32}$/.test(req.params.id)) return res.status(404).end();
+  const f = await store.getFoto(req.params.id).catch(() => null);
+  if (!f) return res.status(404).end();
+  res.set('Content-Type', f.mime).set('Cache-Control', 'private, max-age=31536000, immutable').send(f.data);
+});
+
+// IA: análisis de fotos, ordenar el dictado y redactar la conclusión
+app.post('/api/ia', auth, express.json({ limit: '40mb' }), h(async req => {
+  if (!ANTHROPIC_API_KEY) throw err('Falta ANTHROPIC_API_KEY en Railway', 503);
+  const { prompt, images = [], json } = req.body || {};
+  if (!prompt) throw err('Falta el texto');
+  const content = images.slice(0, 5).map(im => ({ type: 'image', source: { type: 'base64', media_type: im.mime || 'image/jpeg', data: im.b64 } }));
+  content.push({ type: 'text', text: prompt + (json ? '\n\nRespondé únicamente con el JSON, sin texto antes ni después.' : '') });
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ model: MODELO, max_tokens: 2500, messages: [{ role: 'user', content }] })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    console.error('[ia]', r.status, JSON.stringify(j).slice(0, 400));
+    throw err(r.status === 429 ? 'La IA está ocupada, probá en un minuto' : (j.error?.message || 'Error de la IA'), r.status === 429 ? 429 : 502);
+  }
+  return { text: (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('') };
+}));
+
+app.use(express.static(path.join(__dirname, 'public')));
+
+store.init()
+  .then(() => app.listen(PORT, () => console.log(`Peritajes escuchando en :${PORT} · base: ${pool ? 'postgres' : 'archivos'} · IA: ${ANTHROPIC_API_KEY ? MODELO : 'sin clave'}`)))
+  .catch(e => { console.error('[inicio] No se pudo preparar la base:', e.message); process.exit(1); });
