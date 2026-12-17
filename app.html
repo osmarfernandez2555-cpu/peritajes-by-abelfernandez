@@ -432,8 +432,8 @@ function renderList(){
   $('#selBorrar').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.innerHTML=ic('trash')+`¿Borrar ${S.sel.size} para siempre?`;setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.innerHTML=ic('trash')+'Borrar'}},3500);return}borrarPeritajes([...S.sel]);S.selMode=false;S.sel=new Set();renderList()}}
 }
 
-const STEPS=['Voz','Auto','Fotos','Hallazgos','Checklist','Toma','Informe'];
-function stepDone(p,i){return[!!p.voz,p.v.marca&&p.v.modelo&&p.v.anio,p.fotos.length>=4,p.h.length&&!p.h.some(h=>h.ok==null),Object.keys(p.ck).length>=10,!!parseN(p.toma.infoauto),p.estado==='terminado'][i]}
+const STEPS=['Auto','Voz','Fotos','Hallazgos','Checklist','Toma','Informe'];
+function stepDone(p,i){return[p.v.marca&&p.v.modelo&&p.v.anio,!!p.voz,p.fotos.length>=4,p.h.length&&!p.h.some(h=>h.ok==null),Object.keys(p.ck).length>=10,!!parseN(p.toma.infoauto),p.estado==='terminado'][i]}
 
 function renderEd(){const p=S.cur;
  $('#app').innerHTML=`<div class="etop"><button class="btn ghost" id="volver" aria-label="Volver a la lista">${ic('back')}Peritajes</button>
@@ -444,7 +444,7 @@ function renderEd(){const p=S.cur;
  <div class="bbar" id="bbar"></div>`;
  $('#volver').onclick=()=>{flush();S.cur=null;go('lista')};
  $('#steps').onclick=e=>{const b=e.target.closest('button');if(b){S.step=+b.dataset.i;renderEd();window.scrollTo({top:0})}};
- [paneVoz,paneAuto,paneFotos,paneHall,paneCheck,paneToma,paneInforme][S.step]($('#pane'));
+ [paneAuto,paneVoz,paneFotos,paneHall,paneCheck,paneToma,paneInforme][S.step]($('#pane'));
  paintAside();
  $('#steps .on')?.scrollIntoView({inline:'center',block:'nearest'});
 }
@@ -574,8 +574,8 @@ function mkH(h,org,foto,ok){const z=ZONAS[h.zona]?h.zona:'otro';const sev=['leve
  return{id:uid(),zona:z,tipo:String(h.tipo||'').slice(0,60),sev,desc:String(h.desc||'').slice(0,240),accion:String(h.accion||'').slice(0,160),costo:c,costoIA:org==='manual'?null:c,org,foto:foto||null,ok}}
 
 /* ---------- paso 3: voz ---------- */
-function paneVoz(el){const p=S.cur;try{const bk=localStorage.getItem('per_voz_'+p.id);if(bk&&bk.length>(p.voz||'').length&&bk.startsWith((p.voz||'').slice(0,20))){p.voz=bk;touch();toast('Recuperé lo que habías dictado')}}catch{}el.innerHTML=`<div class="card pane"><h3>Primero, contá el auto con tu voz</h3>
- <p class="mute small" style="margin-top:-4px">Decí marca, modelo, versión, año, patente y kilómetros, y después caminá alrededor contando todas las fallas: golpes, rayones, ruidos, pérdidas, cómo anda la caja. La IA arma los datos del auto y las fallas con su costo; en el paso Fotos las respaldás con fotos.</p>
+function paneVoz(el){const p=S.cur;try{const bk=localStorage.getItem('per_voz_'+p.id);if(bk&&bk.length>(p.voz||'').length&&bk.startsWith((p.voz||'').slice(0,20))){p.voz=bk;touch();toast('Recuperé lo que habías dictado')}}catch{}el.innerHTML=`<div class="card pane"><h3>Contá las fallas con tu voz</h3>
+ <p class="mute small" style="margin-top:-4px">Caminá alrededor del auto y decí todas las fallas: golpes, rayones, ruidos, pérdidas, cómo anda la caja, qué le falta. La IA arma cada falla con su costo y, si mencionás algún dato del auto que falte, lo completa. Después las respaldás en el paso Fotos.</p>
  ${S.dict?`<div class="mic"><button class="micb ${S.listening?'on':''}" id="micb" aria-label="${S.listening?'Detener':'Empezar a dictar'}">${ic(S.listening?'stop':'mic')}</button><b id="micl">${S.listening?'Escuchando… tocá para terminar':'Tocá para dictar'}</b><div class="live" id="live"></div></div>`:`<p class="note">El dictado de la app funciona en Chrome y en la app de escritorio. En el celular podés usar el micrófono del teclado para dictar acá abajo.</p>`}
  <label class="f" style="margin-top:8px">Descripción del perito<textarea class="inp" id="voz" placeholder="Ej.: rayón profundo en la puerta trasera derecha, paragolpes delantero con pintura distinta, embrague alto, cubiertas delanteras al 30 %, le falta el duplicado de llave…">${esc(p.voz)}</textarea></label>
  <div class="fbar" style="margin-top:12px">${S.sample?`<button class="btn pri" id="ordenar">${ic('spark')}Pasar a hallazgos con IA</button>`:''}<span class="mute small" id="vst"></span></div>
@@ -618,7 +618,7 @@ Respondé SOLO JSON: {"hallazgos":[${JSONH}], "datos":{"marca":texto o null,"mod
   const hs=Array.isArray(r?.hallazgos)?r.hallazgos:[];hs.forEach(h=>p.h.push(mkH(h,'voz',null,true)));
   const d=r?.datos||{};if(d.km&&!p.v.km)p.v.km=fmtN(d.km);for(const k of ['marca','modelo','version','color'])if(d[k]&&!p.v[k])p.v[k]=String(d[k]).slice(0,40);if(d.anio&&!p.v.anio&&+d.anio>1950&&+d.anio<2100)p.v.anio=String(d.anio);if(d.dominio&&!p.v.dominio)p.v.dominio=String(d.dominio).replace(/\s/g,'').toUpperCase().slice(0,9);
   for(const[k,v]of Object.entries(r?.checklist||{}))if(ckKeys.includes(k)&&['ok','obs','mal'].includes(v))p.ck[k]=v;
-  touch();const falta=!(p.v.marca&&p.v.modelo&&p.v.anio);toast(`Listo: ${hs.length} falla${hs.length===1?'':'s'} cargada${hs.length===1?'':'s'}. ${falta?'Revisá los datos del auto':'Ahora respaldalas con fotos'}`);S.step=falta?1:2;renderEd();window.scrollTo({top:0})}
+  touch();toast(`Listo: ${hs.length} falla${hs.length===1?'':'s'} cargada${hs.length===1?'':'s'}. Ahora respaldalas con fotos`);S.step=2;renderEd();window.scrollTo({top:0})}
  catch(e){console.warn(e);toast(e?.code==='rate_limited'?'La IA está ocupada, probá en un minuto':'No se pudo ordenar el relato');b.disabled=false;b.innerHTML=ic('spark')+'Pasar a hallazgos con IA'}}
 
 /* ---------- paso 4: hallazgos ---------- */
@@ -835,7 +835,7 @@ S.list=LS.get('per_local',[]);S.view='lista';render();
 if(S.perito){/* splash breve igual se muestra */}
 (async()=>{const c=window.claude;if(!c?.use){$('#sync').textContent='Modo local';$('#sync').classList.add('off');return}
  c.use('sample').then(s=>{S.sample=s;S.autoIA=!!s;render()}).catch(()=>{});
- c.use('dictation').then(d=>{if(d){S.dict=d;wireDict();if(S.view==='ed'&&S.step===0)renderEd()}}).catch(()=>{});
+ c.use('dictation').then(d=>{if(d){S.dict=d;wireDict();if(S.view==='ed'&&S.step===1)renderEd()}}).catch(()=>{});
  c.use('downloads').then(d=>{S.downloads=d;if(S.view==='ed'&&S.step===6)renderEd()}).catch(()=>{});
  c.use('assets').then(a=>S.assets=a).catch(()=>{});
  c.use('cotizador').then(x=>{S.cot=x;if(x&&S.view==='ed'&&S.step===5)renderEd()}).catch(()=>{});
