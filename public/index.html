@@ -583,23 +583,39 @@ function mkH(h,org,foto,ok){const z=ZONAS[h.zona]?h.zona:'otro';const sev=['leve
  return{id:uid(),zona:z,tipo:String(h.tipo||'').slice(0,60),sev,desc:String(h.desc||'').slice(0,240),accion:String(h.accion||'').slice(0,160),costo:c,costoIA:org==='manual'?null:c,org,foto:foto||null,ok}}
 
 /* ---------- paso 3: voz ---------- */
-function paneVoz(el){const p=S.cur;el.innerHTML=`<div class="card pane"><h3>Primero, contá el auto con tu voz</h3>
+function paneVoz(el){const p=S.cur;try{const bk=localStorage.getItem('per_voz_'+p.id);if(bk&&bk.length>(p.voz||'').length&&bk.startsWith((p.voz||'').slice(0,20))){p.voz=bk;touch();toast('Recuperé lo que habías dictado')}}catch{}el.innerHTML=`<div class="card pane"><h3>Primero, contá el auto con tu voz</h3>
  <p class="mute small" style="margin-top:-4px">Decí marca, modelo, versión, año, patente y kilómetros, y después caminá alrededor contando todas las fallas: golpes, rayones, ruidos, pérdidas, cómo anda la caja. La IA arma los datos del auto y las fallas con su costo; en el paso Fotos las respaldás con fotos.</p>
  ${S.dict?`<div class="mic"><button class="micb ${S.listening?'on':''}" id="micb" aria-label="${S.listening?'Detener':'Empezar a dictar'}">${ic(S.listening?'stop':'mic')}</button><b id="micl">${S.listening?'Escuchando… tocá para terminar':'Tocá para dictar'}</b><div class="live" id="live"></div></div>`:`<p class="note">El dictado de la app funciona en Chrome y en la app de escritorio. En el celular podés usar el micrófono del teclado para dictar acá abajo.</p>`}
  <label class="f" style="margin-top:8px">Descripción del perito<textarea class="inp" id="voz" placeholder="Ej.: rayón profundo en la puerta trasera derecha, paragolpes delantero con pintura distinta, embrague alto, cubiertas delanteras al 30 %, le falta el duplicado de llave…">${esc(p.voz)}</textarea></label>
  <div class="fbar" style="margin-top:12px">${S.sample?`<button class="btn pri" id="ordenar">${ic('spark')}Pasar a hallazgos con IA</button>`:''}<span class="mute small" id="vst"></span></div>
  ${navBtns()}</div>`;
- const ta=$('#voz');ta.oninput=()=>{p.voz=ta.value;touch()};
+ const ta=$('#voz');ta.oninput=()=>{p.voz=ta.value;respaldoVoz();touch()};
  if(S.dict)$('#micb').onclick=micToggle;
  $('#ordenar')&&($('#ordenar').onclick=ordenarVoz);
  bindNav(el)}
+/* Dictado a prueba de bloqueo: pantalla encendida mientras graba, se guarda cada frase al instante
+   y si el celular se bloquea o cambiás de app, el dictado se corta prolijo y no se pierde nada. */
+let wake=null,parcial='';
+async function pedirWake(){try{if('wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch{}}
+function soltarWake(){try{wake?.release()}catch{}wake=null}
+function respaldoVoz(){try{if(S.cur)localStorage.setItem('per_voz_'+S.cur.id,S.cur.voz||'')}catch{}}
+function sumarVoz(text){if(!S.cur||!text||!text.trim())return;const p=S.cur;p.voz=(p.voz?p.voz.replace(/\s*$/,'')+(/[.!?]$/.test(p.voz.trim())?' ':'. '):'')+text.trim();respaldoVoz();touch();const ta=$('#voz');if(ta){ta.value=p.voz;ta.scrollTop=ta.scrollHeight}}
+function pintarMic(){const b=$('#micb');if(!b)return;b.classList.toggle('on',S.listening);b.innerHTML=ic(S.listening?'stop':'mic');b.setAttribute('aria-label',S.listening?'Detener':'Empezar a dictar');$('#micl').textContent=S.listening?'Escuchando… tocá para terminar':'Tocá para dictar'}
+function cortarDictado(motivo){if(parcial){sumarVoz(parcial);parcial=''}const l=$('#live');if(l)l.textContent='';
+ const estaba=S.listening;S.listening=false;soltarWake();pintarMic();try{S.dict?.stop().catch(()=>{})}catch{}
+ if(estaba&&motivo==='oculto')S.avisoVoz=true}
 function micToggle(){const d=S.dict;if(!d)return;
- if(S.listening){d.stop().catch(()=>{});return}
- d.start().catch(e=>{toast(e?.code==='not_granted'?'Sin permiso de micrófono: podés escribir':'No se pudo iniciar el dictado')})}
+ if(S.listening){cortarDictado();flush();return}
+ parcial='';pedirWake();
+ d.start().catch(e=>{soltarWake();S.listening=false;pintarMic();toast(e?.code==='not_granted'?'Sin permiso de micrófono: podés escribir':'No se pudo iniciar el dictado. Probá de nuevo')})}
 function wireDict(){const d=S.dict;
- d.onPartial(({text})=>{const l=$('#live');if(l)l.textContent=text});
- d.onFinal(({text})=>{if(!S.cur||!text)return;const p=S.cur;p.voz=(p.voz?p.voz.replace(/\s*$/,'')+(/[.!?]$/.test(p.voz.trim())?' ':'. '):'')+text.trim();touch();const ta=$('#voz');if(ta){ta.value=p.voz;ta.scrollTop=ta.scrollHeight}const l=$('#live');if(l)l.textContent=''});
- d.onState(({state})=>{S.listening=state==='listening';const b=$('#micb');if(b){b.classList.toggle('on',S.listening);b.innerHTML=ic(S.listening?'stop':'mic');b.setAttribute('aria-label',S.listening?'Detener':'Empezar a dictar');$('#micl').textContent=S.listening?'Escuchando… tocá para terminar':'Tocá para dictar'}})}
+ d.onPartial(({text})=>{parcial=text||'';const l=$('#live');if(l)l.textContent=text});
+ d.onFinal(({text})=>{parcial='';sumarVoz(text);const l=$('#live');if(l)l.textContent=''});
+ d.onState(({state,reason})=>{const on=state==='listening';if(!on&&S.listening){if(parcial){sumarVoz(parcial);parcial=''}soltarWake();if(reason==='hidden')S.avisoVoz=true}S.listening=on;pintarMic()})}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){if(S.listening)cortarDictado('oculto');if(S.cur)flush()}
+ else{if(S.avisoVoz){S.avisoVoz=false;toast('El dictado se pausó al bloquear el celular. Lo grabado quedó guardado: tocá el micrófono para seguir')}if(S.listening)pedirWake()}});
+window.addEventListener('pagehide',()=>{if(S.listening)cortarDictado('oculto');if(S.cur){respaldoVoz();flush()}});
 async function ordenarVoz(){const p=S.cur;if(!p.voz.trim()){toast('Primero dictá o escribí la descripción');return}
  const b=$('#ordenar');b.disabled=true;b.innerHTML='<span class="spin" style="border-color:rgba(255,255,255,.4);border-top-color:#fff"></span>Ordenando…';
  try{const ckKeys=CHECK.flatMap(g=>g[1].map(i=>i[0]));

@@ -94,7 +94,8 @@
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return null;
     const L = { p: [], f: [], s: [] };
-    let rec = null, quiere = false;
+    let rec = null, quiere = false, cortes = 0;
+    document.addEventListener('visibilitychange', () => { if (document.hidden && rec) { try { rec.stop(); } catch (e) {} } });
     const emit = (arr, v) => arr.forEach(fn => { try { fn(v); } catch (e) {} });
     function nuevo() {
       const r = new SR();
@@ -107,13 +108,22 @@
         }
         emit(L.p, { text: parcial });
       };
-      r.onerror = (e) => { if (e.error === 'not-allowed') { quiere = false; emit(L.s, { state: 'idle', reason: 'not_granted' }); } };
-      r.onend = () => { if (quiere) { try { r.start(); } catch (e) {} } else emit(L.s, { state: 'idle', reason: 'stopped' }); };
+      let inicio = Date.now();
+      r.onstart = () => { inicio = Date.now(); };
+      r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { quiere = false; emit(L.s, { state: 'idle', reason: 'not_granted' }); } };
+      r.onend = () => {
+        // Chrome/Safari cortan solos tras un silencio: reanudamos, salvo que la app esté oculta (celular bloqueado)
+        // o que se corte enseguida varias veces seguidas (así no se traba en un bucle).
+        const rapido = Date.now() - inicio < 1500;
+        cortes = rapido ? cortes + 1 : 0;
+        if (quiere && !document.hidden && cortes < 3) { setTimeout(() => { if (!quiere || document.hidden) return emit(L.s, { state: 'idle', reason: 'hidden' }); try { rec = nuevo(); rec.start(); } catch (e) { quiere = false; emit(L.s, { state: 'idle', reason: 'error' }); } }, 250); }
+        else { const motivo = document.hidden ? 'hidden' : cortes >= 3 ? 'error' : 'stopped'; quiere = false; cortes = 0; emit(L.s, { state: 'idle', reason: motivo }); }
+      };
       return r;
     }
     return {
-      start() { quiere = true; rec = nuevo(); try { rec.start(); emit(L.s, { state: 'listening' }); return Promise.resolve(); } catch (e) { quiere = false; return Promise.reject(Object.assign(new Error('No se pudo iniciar'), { code: 'dismissed' })); } },
-      stop() { quiere = false; if (rec) try { rec.stop(); } catch (e) {} return Promise.resolve(); },
+      start() { quiere = true; cortes = 0; rec = nuevo(); try { rec.start(); emit(L.s, { state: 'listening' }); return Promise.resolve(); } catch (e) { quiere = false; return Promise.reject(Object.assign(new Error('No se pudo iniciar'), { code: 'dismissed' })); } },
+      stop() { quiere = false; if (rec) try { rec.abort ? rec.stop() : rec.stop(); } catch (e) {} return Promise.resolve(); },
       onPartial(fn) { L.p.push(fn); }, onFinal(fn) { L.f.push(fn); }, onState(fn) { L.s.push(fn); }
     };
   }
