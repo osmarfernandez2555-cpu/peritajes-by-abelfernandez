@@ -57,7 +57,8 @@ if (process.env.DATABASE_URL) {
   store.delFoto = async id => { for (const f of [id, id + '.mime']) { try { fs.unlinkSync(path.join(dFotos, f)); } catch (e) {} } };
 }
 
-const historico = require('./historico.js')({ store });
+const script = require('./script-google.js');
+const historico = require('./historico.js')({ store, script, conClave: !!APP_TOKEN });
 
 // Solo se permiten estas colecciones y rutas simples (ej.: peritajes/abc123, config/precios)
 const COLS = new Set(['peritajes', 'config']);
@@ -97,6 +98,9 @@ app.delete('/api/doc/:col/:id', auth, h(async req => {
   const p = req.params.col + '/' + req.params.id; if (!rutaValida(p)) throw err('Ruta no permitida');
   await store.delDoc(p); return {};
 }));
+
+// El script de Google busca acá cada pedido. Sin clave: el código es al azar y sirve una sola vez.
+app.get('/api/script/:id', script.entregar);
 
 // Histórico (planilla del AppSheet) y PDF en Drive: ver historico.js
 const idPeritaje = req => { if (!rutaValida('peritajes/' + req.params.id)) throw err('Ruta no permitida'); return req.params.id; };
