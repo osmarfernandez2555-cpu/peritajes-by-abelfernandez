@@ -1,7 +1,7 @@
 // Pasa los peritajes al histórico (la planilla PERITAJE que usa el AppSheet TUTU - APP) y los PDF a Drive.
 // Las dos conexiones son opcionales y arrancan apagadas:
 //   Histórico: APP_TOKEN + GOOGLE_SERVICE_ACCOUNT (el JSON completo) + PERITAJES_SHEET_ID
-//   Drive:     APP_TOKEN + DRIVE_URL + DRIVE_SECRET (ver drive.gs)
+//   Drive:     APP_TOKEN + GOOGLE_SERVICE_ACCOUNT + DRIVE_URL (el script de Google; su parte de peritajes es peritaje.gs)
 // En la planilla solo se agregan filas o se completan las celdas de ese peritaje. De un auto que ya
 // estaba en CALCULADOR se toca únicamente la columna PERITAR.
 const crypto = require('crypto');
@@ -67,21 +67,28 @@ function celdasPeritado(p) {
   };
 }
 
-// ---------- planilla de Google ----------
-function planilla(cuenta, id, base) {
-  let tok = null, hojas = null;
-  async function token() {
+// ---------- cuenta de servicio de Google ----------
+const AUD_SCRIPT = 'https://tutu-apps.tutuautomotores.com'; // identifica al script de Google compartido (mail y PDF)
+// pedido: { scope } → permiso para la planilla · { target_audience } → identidad firmada para el script
+function credencial(cuenta, base, pedido) {
+  let tok = null;
+  return async () => {
     if (tok && tok.exp > Date.now() + 60e3) return tok.v;
     const now = Math.floor(Date.now() / 1000), b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
-    const s = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({ iss: cuenta.client_email, scope: 'https://www.googleapis.com/auth/spreadsheets', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
+    const s = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({ iss: cuenta.client_email, ...pedido, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
     const firma = crypto.createSign('RSA-SHA256').update(s).sign(cuenta.private_key, 'base64url');
-    const r = await fetch((base.token || 'https://oauth2.googleapis.com') + '/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: s + '.' + firma }), signal: AbortSignal.timeout(30e3) });
-    const j = await r.json().catch(() => ({}));
-    if (!j.access_token) throw new Error('Google no aceptó la cuenta de servicio');
-    tok = { v: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 }; return tok.v;
-  }
+    const r = await fetch((base || 'https://oauth2.googleapis.com') + '/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: s + '.' + firma }), signal: AbortSignal.timeout(30e3) });
+    const j = await r.json().catch(() => ({})), v = pedido.target_audience ? j.id_token : j.access_token;
+    if (!v) throw new Error('Google no aceptó la cuenta de servicio');
+    tok = { v, exp: Date.now() + (j.expires_in || 3600) * 1000 }; return v;
+  };
+}
+
+// ---------- planilla de Google ----------
+function planilla(token, id, base) {
+  let hojas = null;
   async function pedir(ruta, body) {
-    const r = await fetch(`${base.sheets || 'https://sheets.googleapis.com'}/v4/spreadsheets/${encodeURIComponent(id)}${ruta}`, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + await token(), 'content-type': 'application/json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(60e3) });
+    const r = await fetch(`${base || 'https://sheets.googleapis.com'}/v4/spreadsheets/${encodeURIComponent(id)}${ruta}`, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + await token(), 'content-type': 'application/json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(60e3) });
     const j = await r.json().catch(() => ({}));
     if (r.status === 403 || r.status === 404) throw new Error('La planilla del histórico no está compartida como Editor con la cuenta de servicio');
     if (!r.ok) throw new Error('Google Sheets: ' + (j.error?.message || r.status));
@@ -115,8 +122,8 @@ module.exports = function crearHistorico({ store, env = process.env }) {
   let cuenta = null;
   if (env.GOOGLE_SERVICE_ACCOUNT) { try { cuenta = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT); } catch (e) { console.error('[historico] GOOGLE_SERVICE_ACCOUNT no es un JSON válido'); } }
   // Sin APP_TOKEN la página es pública: no se la deja escribir en datos reales.
-  const hoja = env.APP_TOKEN && cuenta && env.PERITAJES_SHEET_ID ? planilla(cuenta, env.PERITAJES_SHEET_ID, { token: env.GOOGLE_TOKEN_BASE, sheets: env.GOOGLE_SHEETS_BASE }) : null;
-  const drive = env.APP_TOKEN && env.DRIVE_URL && env.DRIVE_SECRET ? { url: env.DRIVE_URL, secret: env.DRIVE_SECRET } : null;
+  const hoja = env.APP_TOKEN && cuenta && env.PERITAJES_SHEET_ID ? planilla(credencial(cuenta, env.GOOGLE_TOKEN_BASE, { scope: 'https://www.googleapis.com/auth/spreadsheets' }), env.PERITAJES_SHEET_ID, env.GOOGLE_SHEETS_BASE) : null;
+  const drive = env.APP_TOKEN && cuenta && env.DRIVE_URL ? { url: env.DRIVE_URL, token: credencial(cuenta, env.GOOGLE_TOKEN_BASE, { target_audience: AUD_SCRIPT }) } : null;
 
   const ruta = id => 'historico/' + id;
   const meta = async id => (await store.getDoc(ruta(id))) || { id };
@@ -164,7 +171,7 @@ module.exports = function crearHistorico({ store, env = process.env }) {
       if (buf.subarray(0, 5).toString() !== '%PDF-') throw Object.assign(new Error('El archivo no es un PDF'), { status: 400 });
       const p = await pedido(id), m = await meta(id);
       try {
-        const r = await fetch(drive.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ secret: drive.secret, filename: nombrePdf(p), reemplaza: m.pdf?.id || '', dataB64: buf.toString('base64') }), signal: AbortSignal.timeout(120e3) });
+        const r = await fetch(drive.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ accion: 'peritaje', token: await drive.token(), filename: nombrePdf(p), reemplaza: m.pdf?.id || '', dataB64: buf.toString('base64') }), signal: AbortSignal.timeout(120e3) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok || !j.ok || !/^https:\/\/drive\.google\.com\//.test(j.url || '')) throw new Error(j.error || 'Drive no pudo guardar el PDF');
         m.pdf = { id: j.id, url: j.url, de: p.actualizado }; m.errorPdf = '';

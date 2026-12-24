@@ -13,7 +13,7 @@ App de peritajes de Tutu Automotores: fotos guiadas con detección de daños por
 - `public/index.html`: la app con lo necesario para instalarla en iPhone y Android (generado por `build.py`).
 - `public/manifest.webmanifest`, `public/sw.js` y los íconos: app instalable.
 - `public/claude-shim.js`: fuera de claude.ai conecta la app con este servidor (base de datos, fotos, IA, dictado y descargas).
-- `historico.js`: envío a la planilla del AppSheet y a Drive. `drive.gs`: el script de Google que recibe los PDF.
+- `historico.js`: envío a la planilla del AppSheet y a Drive. `peritaje.gs`: la parte de peritajes del script de Google que recibe los PDF.
 - `server.js`: guarda peritajes y fotos en PostgreSQL y llama a la IA (Gemini, o Claude si no hay clave de Gemini).
 
 ## Deploy en Railway
@@ -38,7 +38,7 @@ Sin `DATABASE_URL` guarda en archivos dentro de `data/`: en Railway se borran en
 El vendedor entra con **Soy vendedor** y deja el auto **Por peritar**. El perito lo abre, toca **Empezar peritaje** y, al marcarlo terminado, se envía solo a lo que esté conectado. Sin estas variables la app funciona igual, pero no escribe afuera:
 
 - **Histórico** (planilla PERITAJE del AppSheet TUTU - APP): `GOOGLE_SERVICE_ACCOUNT` (el JSON completo de la cuenta de servicio) y `PERITAJES_SHEET_ID`. La planilla tiene que estar compartida como **Editor** con el mail de esa cuenta.
-- **PDF en la carpeta PERITAJES**: `DRIVE_URL` y `DRIVE_SECRET`. Los pasos están en `drive.gs`.
+- **PDF en la carpeta PERITAJES**: `DRIVE_URL`, la dirección `/exec` del script de Google compartido con Cierre de ventas. Usa la misma `GOOGLE_SERVICE_ACCOUNT` para identificarse: no hay otra clave.
 - Las dos exigen `APP_TOKEN`: sin clave, la página es pública y no se la deja escribir.
 
 Qué hace en la planilla:
