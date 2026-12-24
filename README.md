@@ -13,6 +13,7 @@ App de peritajes de Tutu Automotores: fotos guiadas con detección de daños por
 - `public/index.html`: la app con lo necesario para instalarla en iPhone y Android (generado por `build.py`).
 - `public/manifest.webmanifest`, `public/sw.js` y los íconos: app instalable.
 - `public/claude-shim.js`: fuera de claude.ai conecta la app con este servidor (base de datos, fotos, IA, dictado y descargas).
+- `historico.js`: qué se escribe en la planilla del AppSheet y en Drive. `script-google.js`: la conexión con el script de Google.
 - `server.js`: guarda peritajes y fotos en PostgreSQL y llama a la IA (Gemini, o Claude si no hay clave de Gemini).
 
 ## Deploy en Railway
@@ -31,6 +32,21 @@ App de peritajes de Tutu Automotores: fotos guiadas con detección de daños por
 5. Si pusiste `APP_TOKEN`, la página la pide una vez por equipo.
 
 Sin `DATABASE_URL` guarda en archivos dentro de `data/`: en Railway se borran en cada deploy, salvo que montes un Volume en `/app/data`.
+
+## Carga del vendedor, histórico y Drive
+
+El vendedor entra con **Soy vendedor** y deja el auto **Por peritar**. El perito lo abre, toca **Empezar peritaje** y, al marcarlo terminado, se envía solo a lo que esté conectado. Sin esta conexión la app funciona igual, pero no escribe afuera:
+
+- `SCRIPT_GOOGLE_URL`: la dirección `/exec` del script de Google "TUTU - Apps", compartido con Cierre de ventas. Escribe en la planilla PERITAJE (AppSheet TUTU - APP) y guarda los PDF en la carpeta PERITAJES con la cuenta que lo publicó. No lleva claves: el script viene a buscar cada pedido a `/api/script/<código>`, que sirve una sola vez.
+- También exige `APP_TOKEN`: sin clave, la página es pública y no se la deja escribir.
+
+Qué hace en la planilla:
+
+- Auto nuevo: agrega una fila en CALCULADOR (PENDIENTE, POR PERITAR) y una en PERITAJE (POR PERITAR).
+- Auto que ya estaba: de CALCULADOR cambia solo la celda PERITAR.
+- Terminado: completa esa misma fila de PERITAJE con textos, montos y total. Motor, tren inferior, eléctrico, escáner y "otro" van a mecánica; neumáticos a cubiertas; el resto a estética. "Reventa" cuenta como toma recomendada y el dictamen queda en OBSERVACIONES.
+- Si PERITAJE tiene una columna llamada `PDF`, ahí guarda el link. En el AppSheet, esa columna de tipo Url es la que se muestra como botón **Ver**.
+- Borrar un peritaje en la app no borra nada de la planilla ni de Drive.
 
 ## Errores comunes
 

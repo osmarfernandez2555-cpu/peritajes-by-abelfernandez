@@ -4,6 +4,7 @@
 //   assets    -> /api/fotos (fotos guardadas en la base) servidas en /_blob/:id
 //   sample    -> /api/ia (Claude de Anthropic con tu ANTHROPIC_API_KEY)
 //   dictation -> reconocimiento de voz de Chrome (es-AR)
+//   historico -> /api/historico y /api/pdf (planilla del AppSheet y Drive)
 //   downloads -> descarga directa del navegador
 (function () {
   if (window.claude && window.claude.use) return;
@@ -148,6 +149,15 @@
       if (name === 'sample') { const e = await conIA(); return e.ia ? sample : null; }
       if (name === 'dictation') return crearDictado();
       if (name === 'downloads') return downloads;
+      if (name === 'historico') { // envío al histórico del AppSheet y PDF en Drive (historico.js)
+        const e = await conIA();
+        return {
+          historico: !!e.historico, drive: !!e.drive,
+          lista: async () => (await api('/api/historico')).docs,
+          enviar: async id => (await api('/api/historico/' + id, { method: 'POST' })).envio,
+          pdf: async (id, blob) => (await api('/api/pdf/' + id, { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: blob })).envio
+        };
+      }
       if (name === 'cotizador') {
         const e = await conIA();
         return e.cotizador ? { cotizar: body => api('/api/cotizar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) } : null;

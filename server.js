@@ -57,6 +57,9 @@ if (process.env.DATABASE_URL) {
   store.delFoto = async id => { for (const f of [id, id + '.mime']) { try { fs.unlinkSync(path.join(dFotos, f)); } catch (e) {} } };
 }
 
+const script = require('./script-google.js');
+const historico = require('./historico.js')({ store, script, conClave: !!APP_TOKEN });
+
 // Solo se permiten estas colecciones y rutas simples (ej.: peritajes/abc123, config/precios)
 const COLS = new Set(['peritajes', 'config']);
 const rutaValida = p => /^[a-z]+\/[A-Za-z0-9_-]{1,64}$/.test(p) && COLS.has(p.split('/')[0]);
@@ -76,7 +79,7 @@ const h = fn => async (req, res) => {
 };
 const err = (m, status = 400) => Object.assign(new Error(m), { status });
 
-app.get('/api/estado', auth, h(async () => ({ cotizador: !!COTIZADOR_URL, ia: !!IA, proveedor: IA || null, modelo: IA ? MODELO : null, base: pool ? 'postgres' : 'archivos' })));
+app.get('/api/estado', auth, h(async () => ({ cotizador: !!COTIZADOR_URL, ia: !!IA, proveedor: IA || null, modelo: IA ? MODELO : null, ...historico.estado(), base: pool ? 'postgres' : 'archivos' })));
 
 app.get('/api/col/:col', auth, h(async req => {
   if (!COLS.has(req.params.col)) throw err('Colección no permitida');
@@ -94,6 +97,18 @@ app.put('/api/doc/:col/:id', auth, express.json({ limit: '5mb' }), h(async req =
 app.delete('/api/doc/:col/:id', auth, h(async req => {
   const p = req.params.col + '/' + req.params.id; if (!rutaValida(p)) throw err('Ruta no permitida');
   await store.delDoc(p); return {};
+}));
+
+// El script de Google busca acá cada pedido. Sin clave: el código es al azar y sirve una sola vez.
+app.get('/api/script/:id', script.entregar);
+
+// Histórico (planilla del AppSheet) y PDF en Drive: ver historico.js
+const idPeritaje = req => { if (!rutaValida('peritajes/' + req.params.id)) throw err('Ruta no permitida'); return req.params.id; };
+app.get('/api/historico', auth, h(async () => ({ docs: await historico.lista() })));
+app.post('/api/historico/:id', auth, h(async req => ({ envio: await historico.enviar(idPeritaje(req)) })));
+app.post('/api/pdf/:id', auth, express.raw({ type: 'application/pdf', limit: '35mb' }), h(async req => {
+  if (!Buffer.isBuffer(req.body) || !req.body.length) throw err('PDF vacío');
+  return { envio: await historico.subirPdf(idPeritaje(req), req.body) };
 }));
 
 // Fotos: se suben como imagen y se ven en /_blob/:id (el id es aleatorio y largo)
