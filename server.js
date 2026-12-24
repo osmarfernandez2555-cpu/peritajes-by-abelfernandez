@@ -58,7 +58,8 @@ if (process.env.DATABASE_URL) {
 }
 
 const script = require('./script-google.js');
-const historico = require('./historico.js')({ store, script, conClave: !!APP_TOKEN });
+const historico = require('./historico.js')({ store, script, conClave: !!APP_TOKEN,
+  panelUrl: (process.env.PANEL_URL || 'https://tutu-appshet-production.up.railway.app').replace(/\/+$/, '') });
 
 // Solo se permiten estas colecciones y rutas simples (ej.: peritajes/abc123, config/precios)
 const COLS = new Set(['peritajes', 'config']);
@@ -102,7 +103,7 @@ app.delete('/api/doc/:col/:id', auth, h(async req => {
 // El script de Google busca acá cada pedido. Sin clave: el código es al azar y sirve una sola vez.
 app.get('/api/script/:id', script.entregar);
 
-// Histórico (planilla del AppSheet) y PDF en Drive: ver historico.js
+// Histórico (panel de TUTU) y PDF en Drive: ver historico.js
 const idPeritaje = req => { if (!rutaValida('peritajes/' + req.params.id)) throw err('Ruta no permitida'); return req.params.id; };
 app.get('/api/historico', auth, h(async () => ({ docs: await historico.lista() })));
 app.post('/api/historico/:id', auth, h(async req => ({ envio: await historico.enviar(idPeritaje(req)) })));
