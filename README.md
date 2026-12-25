@@ -13,7 +13,7 @@ App de peritajes de Tutu Automotores: fotos guiadas con detección de daños por
 - `public/index.html`: la app con lo necesario para instalarla en iPhone y Android (generado por `build.py`).
 - `public/manifest.webmanifest`, `public/sw.js` y los íconos: app instalable.
 - `public/claude-shim.js`: fuera de claude.ai conecta la app con este servidor (base de datos, fotos, IA, dictado y descargas).
-- `historico.js`: qué se escribe en el panel de TUTU y en Drive. `script-google.js`: la conexión con el script de Google.
+- `historico.js`: qué se lee y se escribe en la planilla del AppSheet, en el panel de TUTU y en Drive. `script-google.js`: la conexión con el script de Google.
 - `server.js`: guarda peritajes y fotos en PostgreSQL y llama a la IA (Gemini, o Claude si no hay clave de Gemini).
 
 ## Deploy en Railway
@@ -37,17 +37,23 @@ Sin `DATABASE_URL` guarda en archivos dentro de `data/`: en Railway se borran en
 
 El vendedor entra con **Soy vendedor** y deja el auto **Por peritar**. El perito lo abre, toca **Empezar peritaje** y, al marcarlo terminado, se envía solo a lo que esté conectado. Sin esta conexión la app funciona igual, pero no escribe afuera:
 
-- `APP_TOKEN`: sin clave, la página es pública y no se la deja escribir. Con clave, pasa los autos y los peritajes al panel de TUTU (`PANEL_URL`, ya apunta al publicado).
-- `SCRIPT_GOOGLE_URL`: la dirección `/exec` del script de Google "TUTU - Apps", compartido con Cierre de ventas. Guarda los PDF en la carpeta PERITAJES con la cuenta que lo publicó.
+- `APP_TOKEN`: sin clave, la página es pública y no se la deja escribir.
+- `SCRIPT_GOOGLE_URL`: la dirección `/exec` del script de Google "TUTU - Apps", compartido con Cierre de ventas. Con la cuenta que lo publicó, lee y completa la planilla del AppSheet TUTU - APP y guarda los PDF en la carpeta PERITAJES.
+- `PANEL_URL`: el panel de TUTU; ya apunta al publicado.
 
-Ninguna de las dos lleva claves: el panel y el script vienen a buscar cada pedido a `/api/script/<código>`, que sirve una sola vez. La planilla del AppSheet TUTU - APP no se toca.
+Ninguna de las dos lleva claves: el panel y el script vienen a buscar cada pedido a `/api/script/<código>`, que sirve una sola vez.
 
-Qué hace en el panel:
+Cada auto y cada peritaje va primero a la planilla (acción `planilla` del script) y después al panel, con las mismas claves: DOMINIO e ID_ARREGLOS. Así la copia automática de la planilla al panel no los duplica. Qué hace en los dos:
 
 - Auto nuevo: agrega una fila en CALCULADOR (PENDIENTE, POR PERITAR) y una en PERITAJE (POR PERITAR).
 - Auto que ya estaba: de CALCULADOR cambia solo PERITAR.
-- Terminado: completa esa misma fila de PERITAJE con textos, montos, total y el link al PDF, que se ve como botón **Ver**. Motor, tren inferior, eléctrico, escáner y "otro" van a mecánica; neumáticos a cubiertas; el resto a estética. "Reventa" cuenta como toma recomendada y el dictamen queda en OBSERVACIONES.
-- Borrar un peritaje en la app no borra nada del panel ni de Drive.
+- Patentes repetidas: usa la fila más nueva que no esté de baja; si todas son de baja, agrega el reingreso como `PATENTE(1)`.
+- Terminado: completa esa misma fila de PERITAJE con textos, montos y total. El link al PDF va solo al panel, que lo muestra como botón: la planilla no tiene esa columna.
+- Si alguien lo peritó en el AppSheet mientras tanto, ese resultado no se pisa.
+- Motor, tren inferior, eléctrico, escáner y "otro" van a mecánica; neumáticos a cubiertas; el resto a estética. "Reventa" cuenta como toma recomendada y el dictamen queda en OBSERVACIONES.
+- Borrar un peritaje en la app no borra nada de la planilla, del panel ni de Drive.
+
+Los autos que se cargan en el AppSheet como POR PERITAR (`/api/pendientes`) le aparecen solos al perito. Los vendidos y los de hace más de 30 días quedan detrás de "Ver anteriores". `/api/salud` dice, sin clave ni datos, si la planilla responde.
 
 ## Errores comunes
 
