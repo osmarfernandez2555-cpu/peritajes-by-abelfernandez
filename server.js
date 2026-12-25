@@ -100,12 +100,16 @@ app.delete('/api/doc/:col/:id', auth, h(async req => {
   await store.delDoc(p); return {};
 }));
 
+// Sin clave y sin datos: solo dice si la planilla del AppSheet responde y cuántos autos hay por peritar.
+app.get('/api/salud', h(async () => { const { lista } = await historico.pendientes(); return { porPeritar: lista.filter(x => !x.anterior).length, anteriores: lista.filter(x => x.anterior).length }; }));
+
 // El script de Google busca acá cada pedido. Sin clave: el código es al azar y sirve una sola vez.
 app.get('/api/script/:id', script.entregar);
 
-// Histórico (panel de TUTU) y PDF en Drive: ver historico.js
+// Planilla del AppSheet, panel de TUTU y PDF en Drive: ver historico.js
 const idPeritaje = req => { if (!rutaValida('peritajes/' + req.params.id)) throw err('Ruta no permitida'); return req.params.id; };
 app.get('/api/historico', auth, h(async () => ({ docs: await historico.lista() })));
+app.get('/api/pendientes', auth, h(() => historico.pendientes()));
 app.post('/api/historico/:id', auth, h(async req => ({ envio: await historico.enviar(idPeritaje(req)) })));
 app.post('/api/pdf/:id', auth, express.raw({ type: 'application/pdf', limit: '35mb' }), h(async req => {
   if (!Buffer.isBuffer(req.body) || !req.body.length) throw err('PDF vacío');

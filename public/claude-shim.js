@@ -4,7 +4,7 @@
 //   assets    -> /api/fotos (fotos guardadas en la base) servidas en /_blob/:id
 //   sample    -> /api/ia (Claude de Anthropic con tu ANTHROPIC_API_KEY)
 //   dictation -> reconocimiento de voz de Chrome (es-AR)
-//   historico -> /api/historico y /api/pdf (planilla del AppSheet y Drive)
+//   historico -> /api/historico, /api/pendientes y /api/pdf (planilla del AppSheet, panel y Drive)
 //   downloads -> descarga directa del navegador
 (function () {
   if (window.claude && window.claude.use) return;
@@ -154,6 +154,7 @@
         return {
           historico: !!e.historico, drive: !!e.drive,
           lista: async () => (await api('/api/historico')).docs,
+          pendientes: () => api('/api/pendientes'),
           enviar: async id => (await api('/api/historico/' + id, { method: 'POST' })).envio,
           pdf: async (id, blob) => (await api('/api/pdf/' + id, { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: blob })).envio
         };
