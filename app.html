@@ -348,7 +348,7 @@ const MULTI=['extra','escaner'];
 const MOTIVOS=['Permuta','Consignación','Compra directa'];
 
 /* ---------- estado ---------- */
-const S={peritos:LS.get('per_peritos',['Cone']),perito:LS.get('per_perito',''),list:[],cur:null,step:0,q:'',filt:'todos',db:null,assets:null,sample:null,dict:null,downloads:null,online:false,blobs:{},precios:LS.get('per_precios',{pano:'',hora:''}),listening:false,hist:null,env:{}};
+const S={peritos:LS.get('per_peritos',['Cone']),perito:LS.get('per_perito',''),list:[],cur:null,step:0,q:'',filt:'todos',db:null,assets:null,sample:null,dict:null,downloads:null,online:false,blobs:{},precios:LS.get('per_precios',{pano:'',hora:''}),listening:false,hist:null,env:{},rosa:[],peritados:[],viejos:false};
 
 /* ---------- splash ---------- */
 if(!S.peritos.includes('Cone'))S.peritos.unshift('Cone');
@@ -405,9 +405,10 @@ function borrarPeritajes(ids){const set=new Set(ids);const ps=S.list.filter(p=>s
  toast(ps.length===1?'Peritaje borrado':ps.length+' peritajes borrados');if(S.view!=='ed'&&S.view!=='vend')renderList()}
 function renderList(){
  const q=S.q.toLowerCase();
- let L=S.list.filter(p=>(S.filt==='todos'||p.estado===S.filt)&&(!q||[vdesc(p),p.v.dominio,p.cli.nombre,p.perito].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.actualizado-a.actualizado);
- const n=S.list.length,nb=S.list.filter(p=>p.estado==='borrador').length,np=S.list.filter(p=>p.estado==='pendiente').length;
- $('#app').innerHTML=`<div class="lhead"><div><h2>Peritajes</h2><p class="mute small">${n?`${n} peritaje${n>1?'s':''} · ${nb} en curso${np?` · ${np} por peritar`:''}`:'Todavía no hay peritajes cargados'}</p></div>
+ const R=S.selMode?[]:delRosa(),viejos=R.filter(p=>p.anterior).length,porP=p=>p.estado==='pendiente'&&!yaPeritado(p);
+ let L=[...S.list,...R.filter(p=>!p.anterior||S.viejos||q)].filter(p=>(S.filt==='todos'||(S.filt==='pendiente'?porP(p):p.estado===S.filt))&&(!q||[vdesc(p),p.v.dominio,p.cli.nombre,p.perito].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.actualizado-a.actualizado);
+ const n=S.list.length,nb=S.list.filter(p=>p.estado==='borrador').length,np=S.list.filter(porP).length+R.length-viejos;
+ $('#app').innerHTML=`<div class="lhead"><div><h2>Peritajes</h2><p class="mute small">${n||np?`${n} peritaje${n===1?'':'s'} · ${nb} en curso${np?` · ${np} por peritar`:''}`:'Todavía no hay peritajes cargados'}</p></div>
   <div style="display:flex;flex-wrap:wrap;gap:10px"><button class="btn" id="dejar">${ic('car')}Dejar auto para peritar</button><button class="btn go" id="nuevo">${ic('plus')}Nuevo peritaje</button></div></div>
  ${!S.online?`<p class="warn">Modo local: los peritajes se guardan solo en este equipo hasta que la app se conecte.</p>`:''}
  <div class="tools"><div class="srch">${ic('search')}<input class="inp" id="q" placeholder="Buscar por patente, auto, cliente o perito" value="${esc(S.q)}"></div>
@@ -416,16 +417,18 @@ function renderList(){
  <div class="rows ${S.selMode?'selmode':''}">${L.map(p=>{const f=p.fotos.find(x=>x.slot==='frente')||p.fotos[0];const t=toma(p);return`<div class="row ${S.sel&&S.sel.has(p.id)?'picked':''}" data-id="${esc(p.id)}" role="button" tabindex="0">
   ${S.selMode?`<input type="checkbox" class="pick" data-pick="${esc(p.id)}" ${S.sel.has(p.id)?'checked':''} aria-label="Seleccionar">`:''}<span class="thumb" style="${f?`background-image:url('${esc(fotoURL(f))}')`:''}">${f?'':ic('car')}</span>
   <span><h4>${p.v.dominio?`<span class="dom">${esc(p.v.dominio.toUpperCase())}</span>`:''}${esc(vdesc(p))}</h4>
-  <span class="m">${esc(p.cli.nombre||'Sin cliente')} · ${esc(p.v.motivo)} · ${p.estado==='pendiente'?`Viene el ${fcita(p)} · ${esc(p.vendedor)}`:`${fdate(p.creado)} · ${esc(p.perito)}`}</span></span>
-  <span class="rr num">${p.estado==='pendiente'?'':`<span class="mute">Arreglos</span><b>${money(totArr(p))}</b>`}${t?`<span class="mute">Oferta ${money(t.final)}</span>`:''}<span class="st ${p.estado}">${{pendiente:'Por peritar',terminado:'Terminado'}[p.estado]||'En curso'}</span>${falta(p)?`<span class="mute">${falta(p)}</span>`:''}</span>
-  ${S.selMode?'':`<button class="rdel" data-del="${esc(p.id)}" aria-label="Borrar peritaje" title="Borrar peritaje">${ic('trash')}</button>`}</div>`}).join('')}</div>
+  <span class="m">${esc(p.cli.nombre||'Sin cliente')} · ${p.nuevoRosa?'Cargado en el AppSheet':esc(p.v.motivo)} · ${p.estado==='pendiente'?`${p.nuevoRosa?'':'Viene el '}${fcita(p)} · ${esc(p.vendedor)}`:`${fdate(p.creado)} · ${esc(p.perito)}`}</span></span>
+  <span class="rr num">${p.estado==='pendiente'?'':`<span class="mute">Arreglos</span><b>${money(totArr(p))}</b>`}${t?`<span class="mute">Oferta ${money(t.final)}</span>`:''}<span class="st ${p.estado}">${yaPeritado(p)?'Ya peritado en el AppSheet':{pendiente:'Por peritar',terminado:'Terminado'}[p.estado]||'En curso'}</span>${falta(p)?`<span class="mute">${falta(p)}</span>`:''}</span>
+  ${S.selMode||p.nuevoRosa?'':`<button class="rdel" data-del="${esc(p.id)}" aria-label="Borrar peritaje" title="Borrar peritaje">${ic('trash')}</button>`}</div>`}).join('')}</div>
+ ${viejos&&!q&&['todos','pendiente'].includes(S.filt)?`<button class="btn ghost" id="viejos" style="margin-top:12px;white-space:normal">${S.viejos?'Ocultar los anteriores':`Ver ${viejos} anterior${viejos===1?'':'es'} del AppSheet (vendidos o de hace más de un mes)`}</button>`:''}
  ${S.selMode?`<div class="selbar"><span><b>${S.sel.size}</b> seleccionado${S.sel.size===1?'':'s'}</span><button class="btn sm" id="selAll">${L.length&&L.every(p=>S.sel.has(p.id))?'Ninguno':'Todos'}</button><button class="btn sm" id="selBorrar" style="background:var(--grave);border-color:var(--grave);color:#fff" ${S.sel.size?'':'disabled'}>${ic('trash')}Borrar</button><button class="btn sm ghost" id="selX">Cancelar</button></div>`:''}
  ${!L.length?`<div class="empty card"><img src="icono.png" alt=""><h3 style="margin-top:12px">${n?'Nada coincide con la búsqueda':'Arrancá tu primer peritaje'}</h3><p class="mute small">Cargá el auto, sacá las fotos guiadas y dejá que la IA marque los daños.</p></div>`:''}`;
  $('#dejar').onclick=()=>go('vend');
+ $('#viejos')&&($('#viejos').onclick=()=>{S.viejos=!S.viejos;renderList()});
  $('#nuevo').onclick=()=>{S.cotSt=null;S.cotV={};S.cur=nuevo();S.step=0;touch();go('ed')};
  $('#q').oninput=e=>{S.q=e.target.value;const pos=e.target.selectionStart;renderList();const i=$('#q');i.focus();i.setSelectionRange(pos,pos)};
  $('#filt').onclick=e=>{const b=e.target.closest('button');if(b){S.filt=b.dataset.f;renderList()}};
- const abrir=id=>{S.cur=S.list.find(p=>p.id===id);S.step=0;S.cotSt=null;S.cotV={};go('ed')};
+ const abrir=id=>{S.cur=S.list.find(p=>p.id===id)||R.find(p=>p.id===id);S.step=0;S.cotSt=null;S.cotV={};go('ed')};
  const pick=id=>{S.sel.has(id)?S.sel.delete(id):S.sel.add(id);renderList()};
  $$('.row').forEach(r=>{r.onclick=e=>{if(e.target.closest('.rdel'))return;if(S.selMode)return pick(r.dataset.id);abrir(r.dataset.id)};r.onkeydown=e=>{if(e.key==='Enter'&&e.target===r)r.click()}});
  $$('.rdel').forEach(b=>b.onclick=e=>{e.stopPropagation();if(!b.dataset.sure){b.dataset.sure=1;b.classList.add('sure');b.innerHTML=ic('trash')+'¿Borrar?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.classList.remove('sure');b.innerHTML=ic('trash')}},3000);return}borrarPeritajes([b.dataset.del])});
@@ -434,6 +437,15 @@ function renderList(){
   $('#selAll').onclick=()=>{if(L.every(p=>S.sel.has(p.id)))S.sel=new Set();else L.forEach(p=>S.sel.add(p.id));renderList()};
   $('#selBorrar').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.innerHTML=ic('trash')+`¿Borrar ${S.sel.size} para siempre?`;setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.innerHTML=ic('trash')+'Borrar'}},3500);return}borrarPeritajes([...S.sel]);S.selMode=false;S.sel=new Set();renderList()}}
 }
+
+/* ---------- autos por peritar que se cargaron en el AppSheet ---------- */
+const limpia=s=>(s||'').toUpperCase().replace(/\(\d+\)\s*$/,'').replace(/[^A-Z0-9]/g,'');
+const yaPeritado=p=>p.estado==='pendiente'&&S.peritados.includes(p.id);
+// Los que ya se dejaron, se están peritando o se acaban de terminar acá no se repiten. Recién se guardan cuando un perito empieza.
+function delRosa(){const aca=new Set(S.list.filter(p=>p.estado!=='terminado'||falta(p)||Date.now()-p.actualizado<3e5).map(p=>limpia(p.v.dominio)));
+ return S.rosa.filter(x=>!aca.has(x.patente)).map(x=>{const id=('rosa_'+x.dominio+'_'+x.fecha).replace(/[^A-Za-z0-9_-]/g,'-').slice(0,64),b=nuevoBase();
+  return{...b,id:S.list.some(p=>p.id===id)?b.id:id,actualizado:Date.parse(x.fecha)||0,estado:'pendiente',perito:'',vendedor:x.vendedor,cita:x.fecha,nota:x.nota,rosa:x.dominio,nuevoRosa:true,anterior:x.anterior,
+   cli:{nombre:x.cliente,tel:''},v:{...b.v,marca:x.marca,modelo:x.modelo,anio:x.anio,dominio:x.dominio.replace(/\(\d+\)\s*$/,''),km:x.km?fmtN(x.km):'',color:x.color,vin:x.vin}}})}
 
 /* ---------- vendedor: deja el auto pendiente de peritar ---------- */
 const fcita=p=>(p.cita||p.fecha).slice(0,10).split('-').reverse().slice(0,2).join('/');
@@ -469,16 +481,17 @@ function renderVend(){
 /* Auto que dejó un vendedor: el perito lo toma desde acá */
 function renderPend(){const p=S.cur;const D=(l,v)=>v?`<div class="sumrow"><span class="mute">${l}</span><b>${esc(v)}</b></div>`:'';
  $('#app').innerHTML=`<div class="etop"><button class="btn ghost" id="volver" aria-label="Volver a la lista">${ic('back')}Peritajes</button><h2 id="etit">${esc(vdesc(p))}</h2></div>
- <div class="card pane" style="max-width:560px;display:grid;gap:10px">${D('Patente',p.v.dominio)}${D('Kilometraje',p.v.km&&p.v.km+' km')}${D('Color',p.v.color)}${D('Viene el',fcita(p))}${D('Vendedor',p.vendedor)}${D('Cliente',p.cli.nombre)}${D('Teléfono',p.cli.tel)}${D('Motivo',p.v.motivo)}${D('Observaciones',p.nota)}
+ <div class="card pane" style="max-width:560px;display:grid;gap:10px">${D('Patente',p.v.dominio)}${D('Kilometraje',p.v.km&&p.v.km+' km')}${D('Color',p.v.color)}${D(p.nuevoRosa?'Cargado el':'Viene el',fcita(p))}${D('Vendedor',p.vendedor)}${D('Cliente',p.cli.nombre)}${D('Teléfono',p.cli.tel)}${D('Motivo',p.nuevoRosa?'':p.v.motivo)}${D('Observaciones',p.nota)}
  ${falta(p)?`<p class="warn" style="margin:0">${falta(p)}. ${esc(S.env[p.id]?.error||'')} <button class="btn sm" id="reint">Reintentar</button></p>`:''}
+ ${yaPeritado(p)?`<p class="note" style="margin:0">Este auto ya se peritó en el AppSheet. Si lo peritás acá, queda como otro peritaje.</p>`:''}
  <button class="btn go" id="tomar">${ic('check')}Empezar peritaje${S.perito?' como '+esc(S.perito):''}</button></div>`;
  $('#volver').onclick=()=>{S.cur=null;go('lista')};
  $('#reint')&&($('#reint').onclick=async e=>{e.currentTarget.disabled=true;await enviar(p);if(S.cur===p)renderPend()});
  $('#tomar').onclick=()=>{if(!S.perito){$('#splash').hidden=false;$('#splash').classList.remove('out');toast('Elegí quién hace el peritaje');return}
-  const n=nuevo();Object.assign(p,{estado:'borrador',perito:S.perito,fecha:today(),ck:n.ck,h:n.h});S.step=0;touch();renderEd()}}
+  const n=nuevo();if(p.nuevoRosa){delete p.nuevoRosa;delete p.anterior;p.creado=Date.now()}Object.assign(p,{estado:'borrador',perito:S.perito,fecha:today(),ck:n.ck,h:n.h});S.step=0;touch();renderEd()}}
 
 /* ---------- envío al histórico y al Drive ---------- */
-function falta(p){const m=S.env[p.id]||{},H=S.hist;if(!H||!['pendiente','terminado'].includes(p.estado))return'';
+function falta(p){const m=S.env[p.id]||{},H=S.hist;if(!H||p.nuevoRosa||!['pendiente','terminado'].includes(p.estado))return'';
  if(p.estado==='terminado'&&!m.enviado&&!m.pdf&&!m.error&&!m.errorPdf)return''; // terminado antes de que existiera esta conexión
  if(H.historico&&(m.error||m.fila!==p.estado||m.enviado!==p.actualizado))return'Falta pasar al histórico';
  if(H.drive&&p.estado==='terminado'&&(m.errorPdf||m.pdf?.de!==p.actualizado))return'Falta el PDF en Drive';return''}
@@ -906,7 +919,8 @@ if(S.perito){/* splash breve igual se muestra */}
  c.use('assets').then(a=>S.assets=a).catch(()=>{});
  c.use('cotizador').then(x=>{S.cot=x;if(x&&S.view==='ed'&&S.step===5)renderEd()}).catch(()=>{});
  c.use('historico').then(x=>{if(!x||!(x.historico||x.drive))return;S.hist=x;let antes='';
-  const leer=async()=>{try{if(!S.enviando){const l=await x.lista(),k=JSON.stringify(l);if(k!==antes){antes=k;for(const m of l)S.env[m.id]=m;if(S.view==='lista')renderList()}}}catch(e){console.warn(e)}setTimeout(leer,document.hidden?60000:15000)};leer()}).catch(()=>{});
+  const leer=async()=>{try{if(!S.enviando){const l=await x.lista(),k=JSON.stringify(l);if(k!==antes){antes=k;for(const m of l)S.env[m.id]=m;if(S.view==='lista')renderList()}}}catch(e){console.warn(e)}setTimeout(leer,document.hidden?60000:15000)};leer();
+  const traer=async()=>{if(!document.hidden)try{const r=await x.pendientes();S.rosa=r.lista;S.peritados=r.peritados;if(S.view==='lista')renderList()}catch(e){console.warn(e)}setTimeout(traer,120000)};traer()}).catch(()=>{});
  const to=setTimeout(()=>{if(!S.online){$('#sync').textContent='Modo local';$('#sync').classList.add('off')}},10000);
  const db=await c.use('db').catch(()=>null);
  if(!db){clearTimeout(to);$('#sync').textContent='Modo local';$('#sync').classList.add('off');return}
