@@ -42,7 +42,15 @@ El vendedor entra con **Soy vendedor** y deja el auto **Por peritar**. El perito
 
 Ninguna de las dos lleva claves: el panel y el script vienen a buscar cada pedido a `/api/script/<código>`, que sirve una sola vez. La planilla del AppSheet TUTU - APP no se toca.
 
-Qué hace en el panel:
+## Chat
+
+El botón **Chat** aparece si la IA está conectada. Los controles y el guardado son los mismos de los formularios.
+
+- Fuera de un peritaje: deja un auto por peritar, corrige uno pendiente, lo abre o contesta qué autos vienen. No guarda nada sin tocar el botón. A la IA le llega la lista de autos sin terminar (patente, auto, día y vendedor), sin datos de clientes.
+- Dentro de un peritaje: carga fallas, checklist, datos del auto, conclusión y dictamen en el momento, y se puede **Deshacer**. Terminar el peritaje sigue siendo un botón.
+
+## Qué hace en el panel
+
 
 - Auto nuevo: agrega una fila en CALCULADOR (PENDIENTE, POR PERITAR) y una en PERITAJE (POR PERITAR).
 - Auto que ya estaba: de CALCULADOR cambia solo PERITAR.
