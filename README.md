@@ -55,6 +55,14 @@ Cada auto y cada peritaje va primero a la planilla (acción `planilla` del scrip
 
 Los autos que se cargan en el AppSheet como POR PERITAR (`/api/pendientes`) le aparecen solos al perito. Los vendidos y los de hace más de 30 días quedan detrás de "Ver anteriores". `/api/salud` dice, sin clave ni datos, si la planilla responde.
 
+## Chat
+
+El botón **Chat** aparece si la IA está conectada. Los controles y el guardado son los mismos de los formularios.
+
+- Fuera de un peritaje: deja un auto por peritar, corrige uno pendiente, lo abre o contesta qué autos vienen. No guarda nada sin tocar el botón. A la IA le llega la lista de autos sin terminar (patente, auto, día y vendedor), sin datos de clientes.
+- Los autos que se cargaron en el AppSheet los encuentra y los abre, pero no los corrige: eso se hace en el AppSheet.
+- Dentro de un peritaje: carga fallas, checklist, datos del auto, conclusión y dictamen en el momento, y se puede **Deshacer**. Terminar el peritaje sigue siendo un botón.
+
 ## Errores comunes
 
 - **"Modo local" arriba a la derecha:** el servidor no responde o la clave está mal. Revisá Railway → Deployments → View logs.
