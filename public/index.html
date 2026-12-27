@@ -941,7 +941,7 @@ async function armarPDF(p){let wrap;
 
 /* ---------- chat ----------
    El vendedor deja un auto y el perito carga el peritaje escribiendo. La IA solo interpreta: los controles y el guardado son los mismos de los formularios. */
-const CH={hist:[],prop:null,card:null,busy:false,ctx:''};
+const CH={hist:[],prop:null,card:null,busy:false,ctx:null};
 const DATOS_AUTO={dominio:'Patente',marca:'Marca',modelo:'Modelo',version:'Versión',anio:'Año',km:'Kilometraje',color:'Color',cita:'Día en que viene',vendedor:'Vendedor',motivo:'Motivo',nombre:'Cliente',tel:'Teléfono',nota:'Observaciones'};
 const PIDE=['dominio','km','marca','modelo','anio','cita','vendedor'];
 const enPeritaje=()=>S.view==='ed'&&S.cur&&S.cur.estado!=='pendiente';
