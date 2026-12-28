@@ -70,13 +70,13 @@ const app = express();
 app.disable('x-powered-by');
 // Entrar con el mail, con los usuarios de los accesos de TUTU: deja en req.persona a quien entró.
 require('./usuarios.js')({ app, web: 'peritajes' });
-// SOLO_MAIL=1: deja de servir la clave común de cada equipo (APP_TOKEN) y se entra solo con el mail.
-const SOLO_MAIL = process.env.SOLO_MAIL === '1';
+// Es la única forma de entrar. SOLO_MAIL=0 en Railway vuelve a aceptar la clave común de cada equipo (APP_TOKEN).
+const SOLO_MAIL = process.env.SOLO_MAIL !== '0';
 
 const auth = (req, res, next) => {
   if (!APP_TOKEN || req.persona) return next();
   if (!SOLO_MAIL && req.get('x-api-key') === APP_TOKEN) return next();
-  res.status(401).json({ ok: false, error: 'Entrá con tu mail', code: 'token' });
+  res.status(401).json({ ok: false, error: 'Entrá con tu mail', code: 'token', soloMail: SOLO_MAIL });
 };
 app.get('/api/yo', auth, (req, res) => res.json({ ok: true, persona: req.persona ? { nombre: req.persona.nombre, usuario: req.persona.usuario, paneles: req.persona.paneles || [], vendedor: req.persona.vendedor || '' } : null }));
 // Quién cargó y quién cambió último cada peritaje: lo pone el servidor, no el navegador.
