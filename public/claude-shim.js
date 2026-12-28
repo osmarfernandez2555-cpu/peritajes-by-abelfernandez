@@ -18,9 +18,9 @@
     const headers = { ...(opts.headers || {}) };
     if (TOKEN) headers['x-api-key'] = TOKEN;
     const r = await fetch(url, { ...opts, headers });
-    if (r.status === 401 && window.pedirIngreso) window.pedirIngreso();
     let j = null;
     try { j = await r.json(); } catch (e) {}
+    if (r.status === 401 && window.pedirIngreso) window.pedirIngreso(!!j && j.soloMail === false);
     if (!r.ok || (j && j.ok === false)) {
       const err = new Error((j && j.error) || ('Error ' + r.status));
       err.code = r.status === 429 ? 'rate_limited' : (j && j.code) || 'server_error';

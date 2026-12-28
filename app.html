@@ -44,7 +44,7 @@ button{cursor:pointer}
   <div><h1 class="sp-t">PERITAJES</h1><p class="sp-by">by Abel Fernández</p></div>
   <div id="spMail" hidden><p class="sp-who">Es el mismo mail y la misma clave de los accesos. Queda guardado en este equipo.</p>
    <div class="sp-btns" style="margin-top:14px"><button class="on" id="spEntrar">Entrar con mi mail</button></div>
-   <details class="sp-antes"><summary>Todavía entro con la clave del equipo</summary><form class="sp-add" id="spClave"><input id="spToken" type="password" autocomplete="current-password" placeholder="Clave" aria-label="Clave del equipo"><button>Entrar</button></form></details></div>
+   <details class="sp-antes" id="spAntes" hidden><summary>Todavía entro con la clave del equipo</summary><form class="sp-add" id="spClave"><input id="spToken" type="password" autocomplete="current-password" placeholder="Clave" aria-label="Clave del equipo"><button>Entrar</button></form></details></div>
   <p class="sp-who">¿Quién hace el peritaje?</p>
   <div class="sp-btns" id="spBtns"></div>
   <div class="sp-btns"><button id="spVend">Soy vendedor: dejar un auto</button></div>
@@ -381,7 +381,7 @@ $('#spAdd').addEventListener('submit',e=>{e.preventDefault();const n=$('#spNom')
  if(!S.peritos.some(x=>x.toLowerCase()===nn.toLowerCase())){S.peritos.push(nn);guardarPeritos()}$('#spNom').value='';$('#spAdd').hidden=true;paintSplash();entrar(S.peritos.find(x=>x.toLowerCase()===nn.toLowerCase()))});
 /* Ingreso con el mail: los usuarios son los de los accesos de TUTU. Quien entra así no elige su nombre, y cada peritaje guarda quién lo cargó. */
 const irAEntrar=otro=>location.assign('/entrar?ir='+encodeURIComponent(location.pathname+location.search)+(otro?'&otro=1':''));
-window.pedirIngreso=()=>{if(S.pide)return;S.pide=true;$('#spMail').hidden=false;$('.sp-in').classList.add('sp-pide');$('#splash').hidden=false;$('#splash').classList.remove('out');$('#spEntrar').focus()};
+window.pedirIngreso=conClave=>{if(S.pide)return;S.pide=true;$('#spAntes').hidden=!conClave;$('#spMail').hidden=false;$('.sp-in').classList.add('sp-pide');$('#splash').hidden=false;$('#splash').classList.remove('out');$('#spEntrar').focus()};
 $('#spEntrar').onclick=()=>irAEntrar();
 $('#spClave').onsubmit=e=>{e.preventDefault();const t=$('#spToken').value.trim();if(!t)return;try{localStorage.setItem('per_token',t)}catch{}location.reload()};
 function conUsuario(u){S.yo=u;S.perito=u.nombre;$('#whoName').textContent=u.nombre;$('#whoBtn .lbl').hidden=true;$('#whoBtn i').textContent='salir';$('#whoBtn').setAttribute('aria-label','Salir de '+u.nombre);$('#splash').classList.add('out');setTimeout(()=>$('#splash').hidden=true,500);if(S.view==='lista')renderList()}
