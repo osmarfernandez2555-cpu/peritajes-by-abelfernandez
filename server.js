@@ -68,11 +68,21 @@ const rutaValida = p => /^[a-z]+\/[A-Za-z0-9_-]{1,64}$/.test(p) && COLS.has(p.sp
 // ===================== app =====================
 const app = express();
 app.disable('x-powered-by');
+// Entrar con el mail, con los usuarios de los accesos de TUTU: deja en req.persona a quien entró.
+require('./usuarios.js')({ app, web: 'peritajes' });
+// SOLO_MAIL=1: deja de servir la clave común de cada equipo (APP_TOKEN) y se entra solo con el mail.
+const SOLO_MAIL = process.env.SOLO_MAIL === '1';
 
 const auth = (req, res, next) => {
-  if (!APP_TOKEN) return next();
-  if (req.get('x-api-key') === APP_TOKEN) return next();
-  res.status(401).json({ ok: false, error: 'Clave inválida', code: 'token' });
+  if (!APP_TOKEN || req.persona) return next();
+  if (!SOLO_MAIL && req.get('x-api-key') === APP_TOKEN) return next();
+  res.status(401).json({ ok: false, error: 'Entrá con tu mail', code: 'token' });
+};
+app.get('/api/yo', auth, (req, res) => res.json({ ok: true, persona: req.persona ? { nombre: req.persona.nombre, usuario: req.persona.usuario, paneles: req.persona.paneles || [], vendedor: req.persona.vendedor || '' } : null }));
+// Quién cargó y quién cambió último cada peritaje: lo pone el servidor, no el navegador.
+const conQuien = (req, nuevo, prev) => {
+  const yo = req.persona ? { nombre: req.persona.nombre, usuario: req.persona.usuario, t: Date.now() } : null;
+  return { ...nuevo, cargo: prev ? prev.cargo || null : yo, ultimo: yo || (prev && prev.ultimo) || null };
 };
 const h = fn => async (req, res) => {
   try { res.json({ ok: true, ...(await fn(req, res)) }); }
@@ -93,7 +103,7 @@ app.get('/api/doc/:col/:id', auth, h(async req => {
 app.put('/api/doc/:col/:id', auth, express.json({ limit: '5mb' }), h(async req => {
   const p = req.params.col + '/' + req.params.id; if (!rutaValida(p)) throw err('Ruta no permitida');
   if (!req.body || typeof req.body !== 'object') throw err('Datos vacíos');
-  await store.setDoc(p, req.params.col, req.body); return {};
+  await store.setDoc(p, req.params.col, req.params.col === 'peritajes' ? conQuien(req, req.body, await store.getDoc(p)) : req.body); return {};
 }));
 app.delete('/api/doc/:col/:id', auth, h(async req => {
   const p = req.params.col + '/' + req.params.id; if (!rutaValida(p)) throw err('Ruta no permitida');

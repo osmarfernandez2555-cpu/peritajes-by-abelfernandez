@@ -51,6 +51,9 @@ button{cursor:pointer}
  <div class="sp-in">
   <img class="ic" src="icono.png" alt="">
   <div><h1 class="sp-t">PERITAJES</h1><p class="sp-by">by Abel Fernández</p></div>
+  <div id="spMail" hidden><p class="sp-who">Es el mismo mail y la misma clave de los accesos. Queda guardado en este equipo.</p>
+   <div class="sp-btns" style="margin-top:14px"><button class="on" id="spEntrar">Entrar con mi mail</button></div>
+   <details class="sp-antes"><summary>Todavía entro con la clave del equipo</summary><form class="sp-add" id="spClave"><input id="spToken" type="password" autocomplete="current-password" placeholder="Clave" aria-label="Clave del equipo"><button>Entrar</button></form></details></div>
   <p class="sp-who">¿Quién hace el peritaje?</p>
   <div class="sp-btns" id="spBtns"></div>
   <div class="sp-btns"><button id="spVend">Soy vendedor: dejar un auto</button></div>
@@ -279,6 +282,7 @@ details.disc summary{cursor:pointer;font-weight:700;color:var(--mute);padding:8p
 .fijos{display:grid;gap:8px}
 .sfr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.sfr:last-child{border-bottom:0}
 .addph{flex-direction:column;gap:2px;border:1.5px dashed var(--azul);color:var(--azulTxt);font-size:11px;font-weight:700;background:none}
+.sp-pide>.sp-who,.sp-pide>.sp-btns,.sp-pide>.sp-add,.sp-add[hidden]{display:none}.who strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}.sp-antes{margin-top:18px;color:#c9d6e6;font-size:15px}.sp-antes summary{cursor:pointer;padding:10px 0}
 .sp-plus{background:none!important;border-style:dashed!important}
 .sp-add{display:flex;gap:8px;flex-wrap:wrap}.sp-add input{min-height:52px;border-radius:12px;border:1.5px solid #3c5f8b;background:#16263a;color:#fff;padding:0 14px;font-size:16px;flex:1 1 220px}.sp-add button{min-height:52px;padding:0 22px;border-radius:12px;border:0;background:var(--verde);color:#0F1B2A;font-weight:700}
 .fijo{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 14px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font-weight:700;background:var(--card)}
@@ -384,7 +388,14 @@ function guardarPeritos(){LS.set('per_peritos',S.peritos);if(S.db)S.db.doc('conf
 $('#spBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.add){$('#spAdd').hidden=false;$('#spNom').focus();return}entrar(b.dataset.p)});
 $('#spAdd').addEventListener('submit',e=>{e.preventDefault();const n=$('#spNom').value.trim().replace(/\s+/g,' ');if(!n)return;const nn=n[0].toUpperCase()+n.slice(1);
  if(!S.peritos.some(x=>x.toLowerCase()===nn.toLowerCase())){S.peritos.push(nn);guardarPeritos()}$('#spNom').value='';$('#spAdd').hidden=true;paintSplash();entrar(S.peritos.find(x=>x.toLowerCase()===nn.toLowerCase()))});
-$('#whoBtn').addEventListener('click',()=>{$('#splash').hidden=false;requestAnimationFrame(()=>$('#splash').classList.remove('out'));paintSplash()});
+/* Ingreso con el mail: los usuarios son los de los accesos de TUTU. Quien entra así no elige su nombre, y cada peritaje guarda quién lo cargó. */
+const irAEntrar=otro=>location.assign('/entrar?ir='+encodeURIComponent(location.pathname+location.search)+(otro?'&otro=1':''));
+window.pedirIngreso=()=>{if(S.pide)return;S.pide=true;$('#spMail').hidden=false;$('.sp-in').classList.add('sp-pide');$('#splash').hidden=false;$('#splash').classList.remove('out');$('#spEntrar').focus()};
+$('#spEntrar').onclick=()=>irAEntrar();
+$('#spClave').onsubmit=e=>{e.preventDefault();const t=$('#spToken').value.trim();if(!t)return;try{localStorage.setItem('per_token',t)}catch{}location.reload()};
+function conUsuario(u){S.yo=u;S.perito=u.nombre;$('#whoName').textContent=u.nombre;$('#whoBtn .lbl').hidden=true;$('#whoBtn i').textContent='salir';$('#whoBtn').setAttribute('aria-label','Salir de '+u.nombre);$('#splash').classList.add('out');setTimeout(()=>$('#splash').hidden=true,500);if(S.view==='lista')renderList()}
+async function salir(){if(!confirm('¿Salir de este equipo?'))return;await flush();try{const r=await fetch('/api/salir',{method:'POST'});if(!r.ok)throw 0;irAEntrar(true)}catch{toast('No se pudo salir. Probá de nuevo.')}}
+$('#whoBtn').addEventListener('click',()=>{if(S.yo)return void salir();$('#splash').hidden=false;requestAnimationFrame(()=>$('#splash').classList.remove('out'));paintSplash()});
 $('#whoName').textContent=S.perito||'—';
 
 /* ---------- datos ---------- */
@@ -405,6 +416,9 @@ function toma(p){const P=parseN(p.toma.infoauto);const km=parseN(p.v.km);if(!P)r
 function sugerirVeredicto(p){const a=+p.v.anio;if(a&&a<2010&&p.v.motivo!=='Compra directa')return'no';const P=parseN(p.toma.infoauto);if(conf(p).some(h=>h.sev==='grave')||(P&&totArr(p)>P*.15))return'reventa';return'apto'}
 const VER={apto:['apto','Apto para toma'],reventa:['rep','Reventa'],no:['no','No se recomienda toma']};
 const verK=p=>{const k=p.veredicto==='rep'?'reventa':p.veredicto;return VER[k]?k:sugerirVeredicto(p)};
+
+/* quién lo cargó y quién lo cambió último, según el usuario con el que entró (lo anota el servidor) */
+const quienes=p=>[p.cargo&&'Cargó '+p.cargo.nombre,p.ultimo&&(!p.cargo||p.ultimo.usuario!==p.cargo.usuario)&&'Cambió '+p.ultimo.nombre].filter(Boolean).map(esc).join(' · ');
 
 /* guardado */
 let saveT,saving=false,dirty=false;
@@ -441,7 +455,7 @@ function renderList(){
  <div class="rows ${S.selMode?'selmode':''}">${L.map(p=>{const f=p.fotos.find(x=>x.slot==='frente')||p.fotos[0];const t=toma(p);return`<div class="row ${S.sel&&S.sel.has(p.id)?'picked':''}" data-id="${esc(p.id)}" role="button" tabindex="0">
   ${S.selMode?`<input type="checkbox" class="pick" data-pick="${esc(p.id)}" ${S.sel.has(p.id)?'checked':''} aria-label="Seleccionar">`:''}<span class="thumb" style="${f?`background-image:url('${esc(fotoURL(f))}')`:''}">${f?'':ic('car')}</span>
   <span><h4>${p.v.dominio?`<span class="dom">${esc(p.v.dominio.toUpperCase())}</span>`:''}${esc(vdesc(p))}</h4>
-  <span class="m">${esc(p.cli.nombre||'Sin cliente')} · ${p.nuevoRosa?'Cargado en el AppSheet':esc(p.v.motivo)} · ${p.estado==='pendiente'?`${p.nuevoRosa?'':'Viene el '}${fcita(p)} · ${esc(p.vendedor)}`:`${fdate(p.creado)} · ${esc(p.perito)}`}</span></span>
+  <span class="m">${esc(p.cli.nombre||'Sin cliente')} · ${p.nuevoRosa?'Cargado en el AppSheet':esc(p.v.motivo)} · ${p.estado==='pendiente'?`${p.nuevoRosa?'':'Viene el '}${fcita(p)} · ${esc(p.vendedor)}`:`${fdate(p.creado)} · ${esc(p.perito)}`}${quienes(p)?' · '+quienes(p):''}</span></span>
   <span class="rr num">${p.estado==='pendiente'?'':`<span class="mute">Arreglos</span><b>${money(totArr(p))}</b>`}${t?`<span class="mute">Oferta ${money(t.final)}</span>`:''}<span class="st ${p.estado}">${yaPeritado(p)?'Ya peritado en el AppSheet':{pendiente:'Por peritar',terminado:'Terminado'}[p.estado]||'En curso'}</span>${falta(p)?`<span class="mute">${falta(p)}</span>`:''}</span>
   ${S.selMode||p.nuevoRosa?'':`<button class="rdel" data-del="${esc(p.id)}" aria-label="Borrar peritaje" title="Borrar peritaje">${ic('trash')}</button>`}</div>`}).join('')}</div>
  ${viejos&&!q&&['todos','pendiente'].includes(S.filt)?`<button class="btn ghost" id="viejos" style="margin-top:12px;white-space:normal">${S.viejos?'Ocultar los anteriores':`Ver ${viejos} anterior${viejos===1?'':'es'} del AppSheet (vendidos o de hace más de un mes)`}</button>`:''}
@@ -481,7 +495,7 @@ function renderVend(){
  ${F('dominio','Patente','AB123CD','required maxlength="10" style="text-transform:uppercase"')}${F('km','Kilometraje','85.000','required inputmode="numeric"')}
  ${F('marca','Marca','Peugeot','required')}${F('modelo','Modelo','208','required')}${F('version','Versión','Allure 1.6')}${F('anio','Año','2017','required inputmode="numeric" maxlength="4"')}
  ${F('color','Color','Gris')}${F('cita','Día en que viene','',`type="date" required value="${today()}"`)}
- ${F('vendedor','Vendedor','',`required value="${esc(LS.get('per_vendedor',''))}"`)}<label class="f">Motivo<select class="inp" name="motivo">${MOTIVOS.map(m=>`<option>${m}</option>`).join('')}</select></label>
+ ${F('vendedor','Vendedor','',`required value="${esc(S.yo?S.yo.vendedor||S.yo.nombre:LS.get('per_vendedor',''))}"`)}<label class="f">Motivo<select class="inp" name="motivo">${MOTIVOS.map(m=>`<option>${m}</option>`).join('')}</select></label>
  ${F('nombre','Cliente')}${F('tel','Teléfono','','inputmode="tel"')}</div>
  <label class="f" style="margin-top:12px">Observaciones<textarea class="inp" name="nota"></textarea></label>
  <p class="warn" id="verr" role="alert" hidden style="margin:14px 0 0"></p>
@@ -504,7 +518,7 @@ async function dejarAuto(d){d.dominio=soloPat(d.dominio);const mal=problemaAuto(
  if(!S.db)throw new Error('No hay conexión con el servidor. Lo que escribiste sigue acá: probá de nuevo en un momento.');
  const p={...nuevoBase(),estado:'pendiente',perito:'',vendedor:d.vendedor,cita:d.cita,nota:d.nota||'',cli:{nombre:d.nombre||'',tel:d.tel||''}};
  for(const k of ['marca','modelo','version','anio','dominio','km','color','motivo'])p.v[k]=d[k]||p.v[k];
- LS.set('per_vendedor',d.vendedor);
+ if(!S.yo)LS.set('per_vendedor',d.vendedor);
  try{await S.db.doc('peritajes/'+p.id).set(p)}catch(err){console.warn(err);throw new Error('No se pudo guardar. Probá de nuevo.')}
  if(!S.list.some(x=>x.id===p.id))S.list.unshift(p);await enviar(p);return p}
 const avisoDejado=p=>{const m=S.env[p.id];return m?.yaEstaba?`${p.v.dominio} ya estaba en el histórico (${m.yaEstaba}). Quedó pendiente de peritar.`:`${p.v.dominio} quedó pendiente de peritar`};
@@ -596,7 +610,7 @@ function paneAuto(el){const p=S.cur,v=p.v;
  <h3 style="margin-top:20px">Motivo del peritaje</h3><div class="chips" id="mot">${MOTIVOS.map(m=>`<button class="chip ${v.motivo===m?'on':''}">${m}</button>`).join('')}</div>
  <div id="anioW"></div>
  <h3 style="margin-top:20px">Cliente</h3><div class="grid2">${F('cli.nombre','Nombre','')}${F('cli.tel','Teléfono','',{num:1})}</div>
- <p class="note" style="margin-top:16px">Perito: <b>${esc(p.perito)}</b>${p.vendedor?` · Vendedor: <b>${esc(p.vendedor)}</b>`:''} · ${fdate(p.creado)}${p.nota?`<br>${esc(p.nota)}`:''}</p>
+ <p class="note" style="margin-top:16px">Perito: <b>${esc(p.perito)}</b>${p.vendedor?` · Vendedor: <b>${esc(p.vendedor)}</b>`:''} · ${fdate(p.creado)}${quienes(p)?`<br>${quienes(p)}`:''}${p.nota?`<br>${esc(p.nota)}`:''}</p>
  ${navBtns()}</div>`;
  const aw=()=>{const a=+v.anio;$('#anioW').innerHTML=a&&a<2010&&v.motivo!=='Compra directa'?`<p class="warn" style="margin-top:12px">Ojo: para permuta y consignación Tutu toma solo autos 2010 en adelante.</p>`:''};aw();
  $$('[data-k]',el).forEach(i=>i.addEventListener('input',()=>{const k=i.dataset.k;let val=i.value;if(k==='km'){val=fmtN(parseN(val));i.value=val}if(k==='dominio')val=val.toUpperCase();
@@ -1063,6 +1077,7 @@ function chatAplicar(p,r){if(S.cur!==p)return;const CAMPOS=['v','cli','h','ck','
 S.list=LS.get('per_local',[]);S.view='lista';render();
 if(S.perito){/* splash breve igual se muestra */}
 (async()=>{const c=window.claude;if(!c?.use){$('#sync').textContent='Modo local';$('#sync').classList.add('off');return}
+ const yo=await c.use('usuario').catch(()=>null);if(yo)conUsuario(yo);if(S.pide){$('#sync').textContent='Falta entrar';$('#sync').classList.add('off');return}
  c.use('sample').then(s=>{S.sample=s;S.autoIA=!!s;render()}).catch(()=>{});
  c.use('dictation').then(d=>{if(d){S.dict=d;wireDict();if(S.view==='ed'&&S.step===1)renderEd()}}).catch(()=>{});
  c.use('downloads').then(d=>{S.downloads=d;if(S.view==='ed'&&S.step===6)renderEd()}).catch(()=>{});
