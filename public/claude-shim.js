@@ -14,14 +14,11 @@
   let TOKEN = '';
   try { TOKEN = localStorage.getItem('per_token') || ''; } catch (e) {}
 
-  async function api(url, opts = {}, retry = true) {
+  async function api(url, opts = {}) {
     const headers = { ...(opts.headers || {}) };
     if (TOKEN) headers['x-api-key'] = TOKEN;
     const r = await fetch(url, { ...opts, headers });
-    if (r.status === 401 && retry) {
-      const t = window.prompt('Clave de acceso de Peritajes (APP_TOKEN):');
-      if (t) { TOKEN = t.trim(); try { localStorage.setItem('per_token', TOKEN); } catch (e) {} return api(url, opts, false); }
-    }
+    if (r.status === 401 && window.pedirIngreso) window.pedirIngreso();
     let j = null;
     try { j = await r.json(); } catch (e) {}
     if (!r.ok || (j && j.ok === false)) {
@@ -145,6 +142,7 @@
   window.claude = {
     async use(name) {
       if (name === 'db') { try { await api('/api/estado'); return db; } catch (e) { return null; } }
+      if (name === 'usuario') return (await api('/api/yo')).persona;   // quién entró con su mail
       if (name === 'assets') return assets;
       if (name === 'sample') { const e = await conIA(); return e.ia ? sample : null; }
       if (name === 'dictation') return crearDictado();

@@ -29,7 +29,7 @@ App de peritajes de Tutu Automotores: fotos guiadas con detección de daños por
    - `COTIZADOR_URL` (opcional): por defecto `https://calculador-de-toma-production.up.railway.app`.
    - Alternativa: sin `GEMINI_API_KEY`, usa `ANTHROPIC_API_KEY` (Claude, modelo `ANTHROPIC_MODEL`).
 4. **Settings → Networking → Generate Domain** y abrí el link.
-5. Si pusiste `APP_TOKEN`, la página la pide una vez por equipo.
+5. Con `APP_TOKEN` puesto, cada persona entra con el mail y la clave de los accesos de TUTU (`usuarios.js`; del otro lado, `entrar.js` en tutu-appshet). La sesión queda en el equipo y cada peritaje guarda quién lo cargó y quién lo cambió. Los equipos que ya tenían la clave siguen entrando con ella hasta que se ponga `SOLO_MAIL=1`.
 
 Sin `DATABASE_URL` guarda en archivos dentro de `data/`: en Railway se borran en cada deploy, salvo que montes un Volume en `/app/data`.
 
