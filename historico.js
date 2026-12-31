@@ -223,7 +223,24 @@ module.exports = function crearHistorico({ store, script, conClave, panelUrl }) 
     return copia.datos;
   }
 
+  // Copia de cada PDF en RESPALDO APPSHEET, con el nombre "DOMINIO - PERITAJE". El de la carpeta PERITAJES no se toca.
+  // Al corregir un peritaje queda una copia de cada versión. Va aparte del envío: si falla, se reintenta sola.
+  let respaldando = false;
+  async function respaldar() {
+    if (!activo || respaldando) return; respaldando = true;
+    try {
+      for (const { id } of (await store.listCol('historico')).filter(m => m.pdf?.id && m.respaldo !== m.pdf.id)) await enOrden(async () => {
+        const m = await meta(id); if (!m.pdf?.id || m.respaldo === m.pdf.id) return;
+        const p = await store.getDoc('peritajes/' + id), dominio = m.dominio || patente(p?.v?.dominio); if (!dominio) return;
+        await script.pedir('informe', { tipo: 'peritaje', nombre: dominio + ' - PERITAJE', clave: 'peritaje/' + m.pdf.id, copiaDe: m.pdf.id });
+        m.respaldo = m.pdf.id; await guardar(m);
+      });
+    } catch (e) { console.error('[respaldo]', e.message); } finally { respaldando = false; }
+  }
+  if (activo) { setTimeout(respaldar, 60e3).unref(); setInterval(respaldar, 10 * 60e3).unref(); }
+
   return {
+    respaldar,
     estado: () => ({ historico: activo, drive: activo }),
     lista: () => store.listCol('historico'),
     // { lista, peritados: los que se dejaron acá y ya se peritaron en el AppSheet }
@@ -247,7 +264,7 @@ module.exports = function crearHistorico({ store, script, conClave, panelUrl }) 
       try {
         const j = await script.pedir('peritaje', { filename: nombrePdf(p), reemplaza: m.pdf?.id || '', dataB64: buf.toString('base64') });
         if (!/^https:\/\/drive\.google\.com\//.test(j.url || '')) throw new Error('Drive no pudo guardar el PDF');
-        m.pdf = { id: j.id, url: j.url, de: p.actualizado }; m.errorPdf = '';
+        m.pdf = { id: j.id, url: j.url, de: p.actualizado }; m.errorPdf = ''; setTimeout(respaldar, 2000).unref();
       } catch (e) { console.error('[drive]', id, e.message); m.errorPdf = e.message.slice(0, 200); }
       await guardar(m); return m;
     })
