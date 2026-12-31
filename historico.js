@@ -31,7 +31,24 @@ function celda(v) {
 
 // ---------- del peritaje de la app a las columnas del histórico ----------
 const MECANICA = new Set(['motor', 'tren_inferior', 'electrico', 'escaner', 'otro']);
-const rubro = h => h.zona === 'neumaticos' ? 'cub' : MECANICA.has(h.zona) ? 'mec' : 'est';
+// Trabajos que el perito contesta con sí o no: cada uno va en su columna y no suma en mecánica ni en estética.
+// Los que tienen "obs" no están en la planilla del AppSheet: ahí quedan escritos en OBSERVACIONES.
+const TRABAJOS = {
+  parabrisas: { si: 'PARABRISAS', total: 'MONTO_PARABRISAS', obs: 'Cambiar parabrisas' },
+  service: { si: 'SERVICE', total: 'MONTO_SERVICE', obs: 'Hacer service' },
+  pulido: { si: 'PULIDO', total: 'MONTO_PULIDO', obs: 'Pulido, abrillantado y limpieza de interior' },
+  correa: { si: 'CORREA', total: 'MONTO_CORREA', obs: 'Cambio de correa (a presupuestar)' },
+  itv: { si: 'ITV', total: 'MONTO_ITV', obs: 'ITV' }
+};
+const rubro = h => {
+  if (TRABAJOS[h.fijo]) return h.fijo;
+  if (h.fijo === 'llave') return 'lla';
+  if (h.fijo === 'cubiertas' || h.zona === 'neumaticos') return 'cub';
+  if (MECANICA.has(h.zona)) return h.ck === 'bateria' || /bater[ií]a/i.test([h.desc, h.accion].join(' ')) ? 'bat' : 'mec';
+  return 'est';
+};
+const plata = n => '$' + Number(n || 0).toLocaleString('es-AR');
+const pct = v => v === '' || v === null || v === undefined || !(+v >= 0 && +v <= 100) ? null : +v / 100;
 const DICTAMEN = { apto: 'Apto para toma', reventa: 'Reventa', rep: 'Reventa', no: 'No se recomienda toma' };
 
 const autoTexto = p => mayus([p.v.modelo, p.v.version].filter(Boolean).join(' '));
@@ -51,8 +68,9 @@ function filaAuto(p, peritar) {
 function filaPendiente(p) {
   return { FECHA: dia(p.cita || p.fecha), VEHICULO: autoTexto(p), ESTADO: 'POR PERITAR', USUARIO: p.vendedor || p.perito, KILOMETROS: num(p.v.km) };
 }
+const hecho = (p, k) => p.h.some(h => h.fijo === k && h.ok === true);
 function celdasPeritado(p) {
-  const r = { mec: { t: [], n: 0 }, est: { t: [], n: 0 }, cub: { t: [], n: 0 } };
+  const r = Object.fromEntries(['mec', 'est', 'cub', 'bat', 'lla', ...Object.keys(TRABAJOS)].map(k => [k, { t: [], n: 0 }])), med = p.med || {}, no = p.trab || {};
   for (const h of p.h.filter(x => x.ok === true)) {
     const x = r[rubro(h)]; x.n += Number(h.costo) || 0;
     x.t.push([h.desc, h.accion].filter(Boolean).join(': ') || h.tipo || h.zona);
@@ -60,14 +78,22 @@ function celdasPeritado(p) {
   const lineas = x => x.t.join('\n');
   return {
     FECHA: dia(p.fecha), MECANICA: lineas(r.mec) || 'Sin novedad', TOTAL_MECANICA: r.mec.n || null, ESTETICA: lineas(r.est) || 'Sin novedad', TOTAL_ESTETICA: r.est.n || null,
-    TOTAL_CUBIERTAS: r.cub.n || null, OBSERVACION_CUBIERTAS: lineas(r.cub), PRESUPUESTO_FINAL: r.mec.n + r.est.n + r.cub.n, ESTADO: 'PERITADO',
-    OBSERVACIONES: [DICTAMEN[p.veredicto] && 'Dictamen: ' + DICTAMEN[p.veredicto], p.conclusion].filter(Boolean).join('\n'),
+    TOTAL_CUBIERTAS: r.cub.n || null, OBSERVACION_CUBIERTAS: lineas(r.cub), 'CUBIERTAS%_DELANTERAS': pct(med.del), 'CUBIERTAS%_TRASERAS': pct(med.tras),
+    TOTAL_BATERIA: r.bat.n || null, OBSERVACION_BATERIA: lineas(r.bat),
+    // Lo que no se contestó no se manda: así no borra lo que ya esté cargado.
+    ...(r.cub.t.length ? { CAMBIAR_CUBIERTAS: hecho(p, 'cubiertas') ? 'SI' : 'NO' } : no.cubiertas === 'NO' ? { CAMBIAR_CUBIERTAS: 'NO' } : {}),
+    // DUPLICADO_LLAVE dice si el auto ya lo tiene, como en el AppSheet: hay que hacerlo = NO, con su costo.
+    ...(hecho(p, 'llave') ? { DUPLICADO_LLAVE: 'NO', MONTO_DUPLICADO_LLAVE: r.lla.n || null } : no.llave === 'NO' ? { DUPLICADO_LLAVE: 'SI', MONTO_DUPLICADO_LLAVE: null } : {}),
+    ...Object.fromEntries(Object.entries(TRABAJOS).flatMap(([k, t]) => hecho(p, k) ? [[t.si, 'SI'], [t.total, r[k].n || null]] : no[k] === 'NO' ? [[t.si, 'NO'], [t.total, null]] : [])),
+    PRESUPUESTO_FINAL: Object.values(r).reduce((a, x) => a + x.n, 0), ESTADO: 'PERITADO',
+    OBSERVACIONES: [DICTAMEN[p.veredicto] && 'Dictamen: ' + DICTAMEN[p.veredicto], p.conclusion, ...Object.entries(TRABAJOS).filter(([k]) => hecho(p, k)).map(([k, t]) => `${t.obs}: ${r[k].n ? plata(r[k].n) : 'sin costo cargado'}`)].filter(Boolean).join('\n'),
     'RECOMIENDA _TOMA': p.veredicto !== 'no' ? 'Y' : 'N', USUARIO: p.perito, KILOMETROS: num(p.v.km)
   };
 }
 
 // ---------- las mismas filas, como las guarda la planilla ----------
-const EN_PLANILLA = { FECHA: fechaCelda, 'AÑO': v => String(v ?? ''), KILOMETROS: v => String(v ?? ''), 'RECOMIENDA _TOMA': v => v === 'Y' };
+const pctCelda = v => v === null ? null : { n: v, f: { type: 'PERCENT', pattern: '0.00%' } };
+const EN_PLANILLA = { 'CUBIERTAS%_DELANTERAS': pctCelda, 'CUBIERTAS%_TRASERAS': pctCelda, FECHA: fechaCelda, 'AÑO': v => String(v ?? ''), KILOMETROS: v => String(v ?? ''), 'RECOMIENDA _TOMA': v => v === 'Y' };
 const paraPlanilla = datos => Object.fromEntries(Object.entries(datos).map(([k, v]) => [k, EN_PLANILLA[k] ? EN_PLANILLA[k](v) : v]));
 const alta = quien => ({ USUARIO: quien, HORA: ahora(), USUARIO_CARGA_INICIAL: quien, HORA_CARGA_INICIAL: ahora() });
 // Fecha de una celda → AAAA-MM-DD (número de serie, o texto día/mes/año)
