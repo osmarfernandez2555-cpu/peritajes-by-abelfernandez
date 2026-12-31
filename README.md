@@ -51,6 +51,7 @@ Cada auto y cada peritaje va primero a la planilla (acción `planilla` del scrip
 - Terminado: completa esa misma fila de PERITAJE con textos, montos y total. El link al PDF va solo al panel, que lo muestra como botón: la planilla no tiene esa columna.
 - Si alguien lo peritó en el AppSheet mientras tanto, ese resultado no se pisa.
 - Motor, tren inferior, eléctrico, escáner y "otro" van a mecánica; neumáticos a cubiertas; el resto a estética. "Reventa" cuenta como toma recomendada y el dictamen queda en OBSERVACIONES.
+- Los trabajos del paso 5 (parabrisas, service, cubiertas, pulido, correa, ITV y duplicado de llave) van con sí o no y su total, cada uno en su columna del ERP y sin sumar en mecánica ni estética. En la planilla, los que no tienen columna quedan escritos en OBSERVACIONES. DUPLICADO_LLAVE = NO quiere decir que hay que hacerlo.
 - Borrar un peritaje en la app no borra nada de la planilla, del panel ni de Drive.
 
 Los autos que se cargan en el AppSheet como POR PERITAR (`/api/pendientes`) le aparecen solos al perito. Los vendidos y los de hace más de 30 días quedan detrás de "Ver anteriores". `/api/salud` dice, sin clave ni datos, si la planilla responde.
