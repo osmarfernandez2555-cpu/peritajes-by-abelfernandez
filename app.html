@@ -261,6 +261,7 @@ details.disc summary{cursor:pointer;font-weight:700;color:var(--mute);padding:8p
 
 <style>
 /* checklist */
+.ck.med.falta span{color:var(--azulTxt)}.ck.med.falta span::after{content:' · falta';font-size:13px;color:var(--grave)}.ck.med select{width:auto;min-width:118px;min-height:40px}
 .ckg{margin-bottom:16px}
 .ck{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .ck:last-child{border-bottom:0}
@@ -393,7 +394,18 @@ $('#whoName').textContent=S.perito||'—';
 const FIJOS=[{k:'pulido',l:'Pulido y limpieza interior',costo:300000,def:true},{k:'microbollo',l:'Microbollo vuelta',costo:300000,def:false}];
 const mkFijo=f=>({id:uid(),zona:'reacond',tipo:'Costo fijo',sev:'leve',desc:f.l,accion:'',costo:f.costo,costoIA:null,org:'fijo',fijo:f.k,foto:null,ok:true});
 function nuevo(){const p=nuevoBase();CHECK.forEach(g=>g[1].forEach(([k])=>p.ck[k]='ok'));FIJOS.filter(f=>f.def).forEach(f=>p.h.push(mkFijo(f)));return p}
-function nuevoBase(){return{id:uid(),creado:Date.now(),actualizado:Date.now(),fecha:today(),perito:S.perito||'Abel',estado:'borrador',v:{marca:'',modelo:'',version:'',anio:'',dominio:'',km:'',color:'',combustible:'Nafta',caja:'Manual',vin:'',motivo:'Permuta'},cli:{nombre:'',tel:''},fotos:[],h:[],ck:{},cko:{},voz:'',toma:{infoauto:'',ajuste:''},veredicto:'',conclusion:''}}
+function nuevoBase(){return{id:uid(),creado:Date.now(),actualizado:Date.now(),fecha:today(),perito:S.perito||'Abel',estado:'borrador',v:{marca:'',modelo:'',version:'',anio:'',dominio:'',km:'',color:'',combustible:'Nafta',caja:'Manual',vin:'',motivo:'Permuta'},cli:{nombre:'',tel:''},fotos:[],h:[],ck:{},cko:{},med:{},voz:'',toma:{infoauto:'',ajuste:''},veredicto:'',conclusion:''}}
+/* Lo que se mide o se cuenta: va a sus columnas del legajo */
+const MED={del:'Cubiertas delanteras',tras:'Cubiertas traseras',llave:'Segunda llave'};
+const medTxt=(p,k)=>{const v=(p.med||{})[k];return v==null||v===''?'':k==='llave'?(v==='SI'?'Sí':'No'):v+' %'};
+const medFalta=p=>Object.keys(MED).filter(k=>!medTxt(p,k));
+/* Devuelve lo que cambió, para mostrarlo */
+function medPoner(p,x){const L=[];if(!x||typeof x!=='object')return L;p.med=p.med||{};
+ for(const k of Object.keys(MED)){let v=x[k];if(v==null||v===''||typeof v==='object')continue;
+  if(k==='llave'){v=String(v).trim().toUpperCase().replace('Í','I');if(!['SI','NO'].includes(v))continue}else{v=Math.round(parseFloat(v)/5)*5;if(!(v>=0&&v<=100))continue;v=String(v)}
+  if(p.med[k]!==v){p.med[k]=v;L.push(MED[k]+': '+medTxt(p,k))}}
+ return L}
+const JMED='"medidas":{"del":porcentaje de vida de las cubiertas delanteras (0 a 100) o null,"tras":lo mismo de las traseras o null,"llave":"SI" si tiene segunda llave, "NO" si le falta, o null}';
 const vdesc=p=>[p.v.marca,p.v.modelo,p.v.version,p.v.anio].filter(Boolean).join(' ')||'Auto sin cargar';
 const conf=p=>p.h.filter(h=>h.ok===true);
 const totArr=p=>conf(p).reduce((a,h)=>a+(+h.costo||0),0);
@@ -523,7 +535,7 @@ function renderPend(){const p=S.cur;const D=(l,v)=>v?`<div class="sumrow"><span 
  $('#volver').onclick=()=>{S.cur=null;go('lista')};
  $('#reint')&&($('#reint').onclick=async e=>{e.currentTarget.disabled=true;await enviar(p);if(S.cur===p)renderPend()});
  $('#tomar').onclick=()=>{if(!S.perito){$('#splash').hidden=false;$('#splash').classList.remove('out');toast('Elegí quién hace el peritaje');return}
-  const n=nuevo();if(p.nuevoRosa){delete p.nuevoRosa;delete p.anterior;p.creado=Date.now()}Object.assign(p,{estado:'borrador',perito:S.perito,fecha:today(),ck:n.ck,h:n.h});S.step=0;touch();renderEd()}}
+  const n=nuevo();if(p.nuevoRosa){delete p.nuevoRosa;delete p.anterior;p.creado=Date.now()}Object.assign(p,{estado:'borrador',perito:S.perito,fecha:today(),ck:n.ck,med:n.med,h:n.h});S.step=0;touch();renderEd()}}
 
 /* ---------- envío al histórico y al Drive ---------- */
 function falta(p){const m=S.env[p.id]||{},H=S.hist;if(!H||p.nuevoRosa||!['pendiente','terminado'].includes(p.estado))return'';
@@ -724,10 +736,11 @@ async function ordenarVoz(){const p=S.cur;if(!p.voz.trim()){toast('Primero dict�
 """${p.voz}"""
 Convertilo en datos. Cada problema mencionado es un hallazgo (no inventes ninguno). Estimá el costo de reparación en pesos argentinos a valores actuales de taller de Córdoba${refs()}; si el perito dijo un precio, usá ese.
 También, si el relato lo dice, completá datos del auto y el estado de ítems de checklist (claves: ${ckKeys.join(', ')}; valor "ok", "obs" o "mal").
-Respondé SOLO JSON: {"hallazgos":[${JSONH}], "datos":{"marca":texto o null,"modelo":texto o null,"version":texto o null,"anio":número o null,"dominio":patente sin espacios o null,"km":número o null,"color":texto o null}, "checklist":{"clave":"ok|obs|mal"}}`,{modelTier:'default'});
+Respondé SOLO JSON: {"hallazgos":[${JSONH}], "datos":{"marca":texto o null,"modelo":texto o null,"version":texto o null,"anio":número o null,"dominio":patente sin espacios o null,"km":número o null,"color":texto o null}, "checklist":{"clave":"ok|obs|mal"},${JMED}}`,{modelTier:'default'});
   const hs=Array.isArray(r?.hallazgos)?r.hallazgos:[];hs.forEach(h=>p.h.push(mkH(h,'voz',null,true)));
   const d=r?.datos||{};if(d.km&&!p.v.km)p.v.km=fmtN(d.km);for(const k of ['marca','modelo','version','color'])if(d[k]&&!p.v[k])p.v[k]=String(d[k]).slice(0,40);if(d.anio&&!p.v.anio&&+d.anio>1950&&+d.anio<2100)p.v.anio=String(d.anio);if(d.dominio&&!p.v.dominio)p.v.dominio=String(d.dominio).replace(/\s/g,'').toUpperCase().slice(0,9);
   for(const[k,v]of Object.entries(r?.checklist||{}))if(ckKeys.includes(k)&&['ok','obs','mal'].includes(v))p.ck[k]=v;
+  medPoner(p,r?.medidas);
   touch();toast(`Listo: ${hs.length} falla${hs.length===1?'':'s'} cargada${hs.length===1?'':'s'}. Ahora respaldalas con fotos`);S.step=2;renderEd();window.scrollTo({top:0})}
  catch(e){console.warn(e);toast(e?.code==='rate_limited'?'La IA está ocupada, probá en un minuto':'No se pudo ordenar el relato');b.disabled=false;b.innerHTML=ic('spark')+'Pasar a hallazgos con IA'}}
 
@@ -772,15 +785,24 @@ function paneHall(el){const p=S.cur;const pend=p.h.filter(h=>h.ok==null),ok=conf
 function paneCheck(el){const p=S.cur;CHECK.forEach(g=>g[1].forEach(([k])=>{if(!p.ck[k])p.ck[k]='ok'}));
  el.innerHTML=`<div class="card pane"><h3>Reacondicionamiento</h3><p class="mute small" style="margin-top:-4px">Trabajos con costo fijo. Se suman a los arreglos y al informe.</p>
  <div class="fijos">${FIJOS.map(f=>{const on=p.h.some(h=>h.fijo===f.k&&h.ok!==false);return`<label class="fijo ${on?'on':''}"><input type="checkbox" data-fijo="${f.k}" ${on?'checked':''}><span>${f.l}</span><b class="num">${money(f.costo)}</b></label>`}).join('')}</div>
+ <h3 style="margin-top:22px">Cubiertas y llave</h3>
+ <div class="ckg">${['del','tras'].map(k=>`<label class="ck med ${medTxt(p,k)?'':'falta'}"><span>${MED[k]}</span><select class="inp" data-med="${k}"><option value="">Sin medir</option>${Array.from({length:21},(_,i)=>String(100-i*5)).map(v=>`<option value="${v}" ${(p.med||{})[k]===v?'selected':''}>${v} %</option>`).join('')}</select></label>`).join('')}
+ <div class="ck med ${medTxt(p,'llave')?'':'falta'}"><span>${MED.llave}</span><div class="tri" role="group" aria-label="${MED.llave}">${[['SI','Tiene','ok'],['NO','Falta','mal']].map(([v,t,c])=>`<button class="${c} ${(p.med||{}).llave===v?'on':''}" data-llave="${v}" aria-pressed="${(p.med||{}).llave===v}">${t}</button>`).join('')}</div>
+ ${(p.med||{}).llave==='NO'?(l=>`<div class="ckx">${l?`<span class="sev ${l.sev}">Arreglo ${money(l.costo)}</span>`:`<button class="btn sm" id="llaveArr">${ic('wrench')}Agregar costo del duplicado</button>`}</div>`)(p.h.find(h=>h.ck==='llave')):''}</div></div>
  <h3 style="margin-top:22px">Checklist de revisión</h3><p class="mute small" style="margin-top:-4px">Arranca todo en OK. Cambiá a Obs. o Mal lo que falle y agregale el arreglo con su costo.</p>
  ${CHECK.map(([g,items])=>`<div class="ckg"><h3 style="font-size:15px;color:var(--azulTxt)">${g}</h3>${items.map(([k,l])=>{const v=p.ck[k];const lk=p.h.find(h=>h.ck===k);return`<div class="ck"><span>${l}</span><div class="tri" role="group" aria-label="${l}">${[['ok','OK'],['obs','Obs.'],['mal','Mal']].map(([s,t])=>`<button class="${s} ${v===s?'on':''}" data-ck="${k}" data-v="${s}" aria-pressed="${v===s}">${t}</button>`).join('')}</div>
  ${v&&v!=='ok'?`<div class="ckx"><input class="inp" data-cko="${k}" placeholder="Qué tiene" value="${esc(p.cko[k]||'')}">${lk?`<span class="sev ${lk.sev}">Arreglo ${money(lk.costo)}</span>`:`<button class="btn sm" data-cka="${k}" data-l="${esc(l)}">${ic('wrench')}Agregar arreglo</button>`}</div>`:''}</div>`}).join('')}</div>`).join('')}
  ${navBtns()}</div>`;
  $$('[data-fijo]',el).forEach(c=>c.onchange=()=>{const f=FIJOS.find(x=>x.k===c.dataset.fijo);p.h=p.h.filter(h=>h.fijo!==f.k);if(c.checked)p.h.push(mkFijo(f));touch();const y=window.scrollY;renderEd();window.scrollTo({top:y})});
  $$('[data-ck]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.ck;p.ck[k]=b.dataset.v;touch();const y=window.scrollY;renderEd();window.scrollTo({top:y})});
+ const otra=()=>{touch();const y=window.scrollY;renderEd();window.scrollTo({top:y})};
+ $$('[data-med]',el).forEach(s=>s.onchange=()=>{p.med={...p.med,[s.dataset.med]:s.value};otra()});
+ $$('[data-llave]',el).forEach(b=>b.onclick=()=>{p.med={...p.med,llave:b.dataset.llave};if(b.dataset.llave==='SI')p.h=p.h.filter(h=>h.ck!=='llave');otra()});
+ const irA=h=>{p.h.push(h);touch();S.step=3;renderEd();setTimeout(()=>{const i=$(`[data-c="${h.id}"]`);i?.scrollIntoView({block:'center'});i?.focus()},60)};
+ $('#llaveArr')&&($('#llaveArr').onclick=()=>{const h=mkH({zona:'otro',desc:'Duplicado de llave',sev:'leve',costo:0},'manual',null,true);h.org='check';h.ck='llave';irA(h)});
  $$('[data-cko]',el).forEach(i=>i.oninput=()=>{p.cko[i.dataset.cko]=i.value;touch()});
  $$('[data-cka]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.cka;const g=CHECK.find(g=>g[1].some(i=>i[0]===k))[0];const zona=g==='Mecánica'?(k==='tren'||k==='direccion'?'tren_inferior':'motor'):g==='Eléctrico y confort'?'electrico':g==='Interior'?'interior':g==='Neumáticos'?'neumaticos':'escaner';
-  const h=mkH({zona,desc:b.dataset.l+(p.cko[k]?': '+p.cko[k]:''),sev:p.ck[k]==='mal'?'media':'leve',costo:0},'manual',null,true);h.org='check';h.ck=k;p.h.push(h);touch();S.step=3;renderEd();setTimeout(()=>{const i=$(`[data-c="${h.id}"]`);i?.scrollIntoView({block:'center'});i?.focus()},60)});
+  const h=mkH({zona,desc:b.dataset.l+(p.cko[k]?': '+p.cko[k]:''),sev:p.ck[k]==='mal'?'media':'leve',costo:0},'manual',null,true);h.org='check';h.ck=k;irA(h)});
  bindNav(el)}
 
 /* ---------- paso 6: toma ---------- */
@@ -856,7 +878,7 @@ function reportHTML(p,img=fotoURL,logo='logo-blanco.png'){const t=toma(p);const 
  const ckBad=CHECK.flatMap(g=>g[1]).filter(([k])=>p.ck[k]&&p.ck[k]!=='ok');const nOk=Object.values(p.ck).filter(v=>v==='ok').length;
  const D=(l,v)=>v?`<div><span>${l}</span><b>${esc(v)}</b></div>`:'';
  return`<div class="rh"><img src="${esc(logo)}" alt="Tutu Automotores"><div class="t"><b>PERITAJES</b><span>by Abel Fernández · Informe de peritaje</span></div></div>
- <div class="rb"><div><h4>Vehículo</h4><div class="rdat">${D('Vehículo',vdesc(p))}${D('Patente',p.v.dominio)}${D('Kilometraje',p.v.km&&p.v.km+' km')}${D('Color',p.v.color)}${D('Combustible',p.v.combustible)}${D('Caja',p.v.caja)}${D('Chasis',p.v.vin)}${D('Motivo',p.v.motivo)}${D('Cliente',p.cli.nombre)}${D('Fecha',fdate(p.creado))}${D('Perito',p.perito)}</div></div>
+ <div class="rb"><div><h4>Vehículo</h4><div class="rdat">${D('Vehículo',vdesc(p))}${D('Patente',p.v.dominio)}${D('Kilometraje',p.v.km&&p.v.km+' km')}${D('Color',p.v.color)}${D('Combustible',p.v.combustible)}${D('Caja',p.v.caja)}${D('Chasis',p.v.vin)}${Object.keys(MED).map(k=>D(MED[k],medTxt(p,k))).join('')}${D('Motivo',p.v.motivo)}${D('Cliente',p.cli.nombre)}${D('Fecha',fdate(p.creado))}${D('Perito',p.perito)}</div></div>
  <div class="verd ${vc}">Dictamen: ${vt}</div>${p.toma.version?`<p style="margin:-8px 0 0;font-size:13px;color:#506176">Versión InfoAuto: ${esc(p.toma.version)}</p>`:''}
  ${p.conclusion?`<div><h4>Conclusión del perito</h4><p style="margin:0;font-size:14px;white-space:pre-line">${esc(p.conclusion)}</p></div>`:''}
  <div class="rmapw"><div>${carSVG(p,'carmap')}</div><div><h4>Arreglos (${conf(p).length})</h4>
@@ -884,7 +906,8 @@ function paneInforme(el){const p=S.cur;const vk=verK(p);
    p.conclusion=r.text.trim();touch();paneInforme(el)}catch(err){toast('No se pudo redactar');b.disabled=false;b.innerHTML=ic('spark')+'Redactar con IA'}});
  $('#cp').onclick=async()=>{const t=toma(p);const txt=[`*PERITAJE · ${vdesc(p)}*${p.v.dominio?' · '+p.v.dominio.toUpperCase():''}`,`${p.v.km?p.v.km+' km · ':''}${p.v.motivo} · Perito ${p.perito} · ${fdate(p.creado)}`,`Dictamen: ${VER[verK(p)][1]}`,'',`*Arreglos (${conf(p).length})*`,...conf(p).map(h=>`• ${ZONAS[h.zona]}: ${h.desc} — ${money(h.costo)}`),`Total arreglos: ${money(totArr(p))}`,...(t?['',`InfoAuto ${money(t.P)} → *Oferta de toma ${money(t.final)}*`]:[]),...(p.conclusion?['',p.conclusion]:[]),'','_Peritajes by Abel Fernández · Tutu Automotores_'].join('\n');
   try{await navigator.clipboard.writeText(txt);toast('Resumen copiado')}catch{toast('No se pudo copiar')}};
- $('#fin').onclick=()=>{p.estado=p.estado==='terminado'?'borrador':'terminado';if(!p.veredicto)p.veredicto=sugerirVeredicto(p);touch();renderEd();if(p.estado==='terminado'){if(S.hist&&(S.hist.historico||S.hist.drive))terminarEnvio(p);else toast('Peritaje terminado')}};
+ $('#fin').onclick=e=>{const b=e.currentTarget,f=medFalta(p);if(p.estado!=='terminado'&&f.length&&!b.dataset.igual){b.dataset.igual=1;b.innerHTML=ic('check')+'Terminar igual';toast('Falta en el paso 5: '+f.map(k=>MED[k].toLowerCase()).join(', '));return}
+  p.estado=p.estado==='terminado'?'borrador':'terminado';if(!p.veredicto)p.veredicto=sugerirVeredicto(p);touch();renderEd();if(p.estado==='terminado'){if(S.hist&&(S.hist.historico||S.hist.drive))terminarEnvio(p);else toast('Peritaje terminado')}};
  $('#env')&&($('#env').onclick=()=>terminarEnvio(p));
  $('#del').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.innerHTML=ic('trash')+'¿Borrar para siempre? Tocá de nuevo';b.style.color='var(--grave)';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.innerHTML=ic('trash')+'Borrar peritaje';b.style.color=''}},3500);return}
   clearTimeout(saveT);const id=p.id;S.cur=null;borrarPeritajes([id]);go('lista')};
@@ -896,7 +919,7 @@ function cargarLib(){return Promise.all(LIBS.map((u,i)=>(i?window.jspdf:window.h
 function pdfBlocks(p,img,logo){const t=toma(p);const[vc,vt]=VER[verK(p)];const B=[];const add=(html,k='b')=>B.push({html,k});
  const D=(l,v)=>v?`<div><span>${l}</span><b>${esc(v)}</b></div>`:'';
  add(`<div class="rh"><img src="${esc(logo)}" alt=""><div class="t"><b>PERITAJES</b><span>by Abel Fernández · Informe de peritaje</span></div></div>`);
- add(`<div class="pbk"><h4>Vehículo</h4><div class="rdat">${D('Vehículo',vdesc(p))}${D('Patente',p.v.dominio)}${D('Kilometraje',p.v.km&&p.v.km+' km')}${D('Color',p.v.color)}${D('Combustible',p.v.combustible)}${D('Caja',p.v.caja)}${D('Chasis',p.v.vin)}${D('Motivo',p.v.motivo)}${D('Cliente',p.cli.nombre)}${D('Fecha',fdate(p.creado))}${D('Perito',p.perito)}</div></div>`);
+ add(`<div class="pbk"><h4>Vehículo</h4><div class="rdat">${D('Vehículo',vdesc(p))}${D('Patente',p.v.dominio)}${D('Kilometraje',p.v.km&&p.v.km+' km')}${D('Color',p.v.color)}${D('Combustible',p.v.combustible)}${D('Caja',p.v.caja)}${D('Chasis',p.v.vin)}${Object.keys(MED).map(k=>D(MED[k],medTxt(p,k))).join('')}${D('Motivo',p.v.motivo)}${D('Cliente',p.cli.nombre)}${D('Fecha',fdate(p.creado))}${D('Perito',p.perito)}</div></div>`);
  add(`<div class="pbk"><div class="verd ${vc}">Dictamen: ${vt}</div>${p.toma.version?`<p class="pmini">Versión InfoAuto: ${esc(p.toma.version)}</p>`:''}</div>`);
  if(p.conclusion){const ps=p.conclusion.split(/\n+/).filter(x=>x.trim());ps.forEach((x,i)=>add(`<div class="pbk">${i?'':'<h4>Conclusión del perito</h4>'}<p class="ptxt">${esc(x)}</p></div>`))}
  const C=conf(p),cnt=s=>C.filter(h=>h.sev===s).length;
@@ -1042,10 +1065,10 @@ DATOS: ${JSON.stringify(Object.fromEntries(DATOS_P.map(k=>[k,p.v[k]])))}
 CONVERSACIÓN:
 ${chatHist()}
 Marcar terminado, sacar fotos y cotizar en InfoAuto se hacen con los botones de la pantalla: si lo pide, decíselo. En "respuesta" escribí una o dos oraciones en español rioplatense, sin repetir la lista de cambios.
-Respondé SOLO JSON, con null o vacío en lo que no cambia: {"respuesta":texto,"hallazgos":[${JSONH}],"corregir":[{"id":id de la falla, y solo los campos que cambian: "zona","sev","desc","accion","costo"}],"borrar":[ids],"datos":{${DATOS_P.map(k=>`"${k}":null`).join(',')}},"checklist":{"clave":{"estado":"ok|obs|mal","nota":texto o null}},"conclusion":texto o null,"dictamen":"apto|reventa|no" o null}
+Respondé SOLO JSON, con null o vacío en lo que no cambia: {"respuesta":texto,"hallazgos":[${JSONH}],"corregir":[{"id":id de la falla, y solo los campos que cambian: "zona","sev","desc","accion","costo"}],"borrar":[ids],"datos":{${DATOS_P.map(k=>`"${k}":null`).join(',')}},"checklist":{"clave":{"estado":"ok|obs|mal","nota":texto o null}},${JMED},"conclusion":texto o null,"dictamen":"apto|reventa|no" o null}
 combustible: Nafta, Diésel, GNC, Híbrido o Eléctrico. caja: Manual o Automática. motivo: ${MOTIVOS.join(', ')}.
 MENSAJE NUEVO: ${t}`}
-function chatAplicar(p,r){if(S.cur!==p)return;const CAMPOS=['v','cli','h','ck','cko','toma','conclusion','veredicto'],antes=JSON.stringify(Object.fromEntries(CAMPOS.map(k=>[k,p[k]]))),L=[];
+function chatAplicar(p,r){if(S.cur!==p)return;const CAMPOS=['v','cli','h','ck','cko','med','toma','conclusion','veredicto'],antes=JSON.stringify(Object.fromEntries(CAMPOS.map(k=>[k,p[k]]))),L=[];
  const li=x=>Array.isArray(x)?x:[],esObj=x=>x&&typeof x==='object';
  for(const h of li(r.hallazgos).filter(esObj).slice(0,30)){if(!String(h.desc||'').trim())continue;const n=mkH(h,'voz',null,true);p.h.push(n);L.push(`Falla: ${ZONAS[n.zona]}, ${n.desc} (${money(n.costo)})`)}
  for(const c of li(r.corregir).filter(esObj)){const h=p.h.find(x=>x.id===String(c.id));if(!h)continue;const v=JSON.stringify(h);if(ZONAS[c.zona])h.zona=c.zona;if(sevRank[c.sev])h.sev=c.sev;for(const[k,m]of[['desc',240],['accion',160]])if(typeof c[k]==='string'&&c[k].trim())h[k]=c[k].trim().slice(0,m);if(c.costo!=null&&c.costo!==''&&+c.costo>=0)h.costo=Math.round(+c.costo);if(JSON.stringify(h)!==v)L.push(`Corregida: ${ZONAS[h.zona]}, ${h.desc} (${money(h.costo)})`)}
@@ -1056,6 +1079,7 @@ function chatAplicar(p,r){if(S.cur!==p)return;const CAMPOS=['v','cli','h','ck','
   if(v&&v!==p.v[k]){p.v[k]=v;L.push(`${ET[k]}: ${v}`);if(['marca','modelo','version','anio'].includes(k))auto=true}}
  if(auto&&p.toma.q){p.toma.q='';p.toma.infoauto='';p.toma.version='';S.cotSt=null;S.cotV={};L.push('El precio de InfoAuto se vuelve a buscar, porque cambió el auto')}
  for(const[k,x]of Object.entries(esObj(r.checklist)?r.checklist:{})){const e=esObj(x)?x.estado:x;if(!Object.hasOwn(CKL,k)||!['ok','obs','mal'].includes(e))continue;const n=esObj(x)&&x.nota?String(x.nota).slice(0,200):'';if(p.ck[k]===e&&(!n||p.cko[k]===n))continue;p.ck[k]=e;if(n)p.cko[k]=n;L.push(`${CKL[k]}: ${{ok:'OK',obs:'Obs.',mal:'Mal'}[e]}${n?' ('+n+')':''}`)}
+ L.push(...medPoner(p,r.medidas));
  if(typeof r.conclusion==='string'&&r.conclusion.trim()){p.conclusion=r.conclusion.trim().slice(0,3000);L.push('Conclusión: '+p.conclusion)}
  if(Object.hasOwn(VER,r.dictamen||'')&&r.dictamen!==p.veredicto){p.veredicto=r.dictamen;L.push('Dictamen: '+VER[r.dictamen][1])}
  if(!L.length){if(!r.respuesta)chatDecir('No encontré nada para cargar en ese mensaje.');return}

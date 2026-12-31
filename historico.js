@@ -31,7 +31,15 @@ function celda(v) {
 
 // ---------- del peritaje de la app a las columnas del histórico ----------
 const MECANICA = new Set(['motor', 'tren_inferior', 'electrico', 'escaner', 'otro']);
-const rubro = h => h.zona === 'neumaticos' ? 'cub' : MECANICA.has(h.zona) ? 'mec' : 'est';
+// La batería y el duplicado de llave tienen su propia columna.
+const rubro = h => {
+  const t = [h.desc, h.accion].join(' ');
+  if (h.ck === 'llave' || /(duplicado|segunda|copia)\s+(de\s+)?(la\s+)?llave/i.test(t)) return 'lla';
+  if (h.zona === 'neumaticos') return 'cub';
+  if (MECANICA.has(h.zona)) return h.ck === 'bateria' || /bater[ií]a/i.test(t) ? 'bat' : 'mec';
+  return 'est';
+};
+const pct = v => v === '' || v === null || v === undefined || !(+v >= 0 && +v <= 100) ? null : +v / 100;
 const DICTAMEN = { apto: 'Apto para toma', reventa: 'Reventa', rep: 'Reventa', no: 'No se recomienda toma' };
 
 const autoTexto = p => mayus([p.v.modelo, p.v.version].filter(Boolean).join(' '));
@@ -52,7 +60,7 @@ function filaPendiente(p) {
   return { FECHA: dia(p.cita || p.fecha), VEHICULO: autoTexto(p), ESTADO: 'POR PERITAR', USUARIO: p.vendedor || p.perito, KILOMETROS: num(p.v.km) };
 }
 function celdasPeritado(p) {
-  const r = { mec: { t: [], n: 0 }, est: { t: [], n: 0 }, cub: { t: [], n: 0 } };
+  const r = { mec: { t: [], n: 0 }, est: { t: [], n: 0 }, cub: { t: [], n: 0 }, bat: { t: [], n: 0 }, lla: { t: [], n: 0 } }, med = p.med || {};
   for (const h of p.h.filter(x => x.ok === true)) {
     const x = r[rubro(h)]; x.n += Number(h.costo) || 0;
     x.t.push([h.desc, h.accion].filter(Boolean).join(': ') || h.tipo || h.zona);
@@ -60,14 +68,19 @@ function celdasPeritado(p) {
   const lineas = x => x.t.join('\n');
   return {
     FECHA: dia(p.fecha), MECANICA: lineas(r.mec) || 'Sin novedad', TOTAL_MECANICA: r.mec.n || null, ESTETICA: lineas(r.est) || 'Sin novedad', TOTAL_ESTETICA: r.est.n || null,
-    TOTAL_CUBIERTAS: r.cub.n || null, OBSERVACION_CUBIERTAS: lineas(r.cub), PRESUPUESTO_FINAL: r.mec.n + r.est.n + r.cub.n, ESTADO: 'PERITADO',
+    TOTAL_CUBIERTAS: r.cub.n || null, OBSERVACION_CUBIERTAS: lineas(r.cub), 'CUBIERTAS%_DELANTERAS': pct(med.del), 'CUBIERTAS%_TRASERAS': pct(med.tras),
+    TOTAL_BATERIA: r.bat.n || null, OBSERVACION_BATERIA: lineas(r.bat),
+    // Sin respuesta no se manda: así no borra lo que ya esté cargado de la llave.
+    ...(['SI', 'NO'].includes(med.llave) ? { DUPLICADO_LLAVE: med.llave } : {}), ...(r.lla.t.length ? { MONTO_DUPLICADO_LLAVE: r.lla.n || null } : {}),
+    PRESUPUESTO_FINAL: r.mec.n + r.est.n + r.cub.n + r.bat.n + r.lla.n, ESTADO: 'PERITADO',
     OBSERVACIONES: [DICTAMEN[p.veredicto] && 'Dictamen: ' + DICTAMEN[p.veredicto], p.conclusion].filter(Boolean).join('\n'),
     'RECOMIENDA _TOMA': p.veredicto !== 'no' ? 'Y' : 'N', USUARIO: p.perito, KILOMETROS: num(p.v.km)
   };
 }
 
 // ---------- las mismas filas, como las guarda la planilla ----------
-const EN_PLANILLA = { FECHA: fechaCelda, 'AÑO': v => String(v ?? ''), KILOMETROS: v => String(v ?? ''), 'RECOMIENDA _TOMA': v => v === 'Y' };
+const pctCelda = v => v === null ? null : { n: v, f: { type: 'PERCENT', pattern: '0.00%' } };
+const EN_PLANILLA = { 'CUBIERTAS%_DELANTERAS': pctCelda, 'CUBIERTAS%_TRASERAS': pctCelda, FECHA: fechaCelda, 'AÑO': v => String(v ?? ''), KILOMETROS: v => String(v ?? ''), 'RECOMIENDA _TOMA': v => v === 'Y' };
 const paraPlanilla = datos => Object.fromEntries(Object.entries(datos).map(([k, v]) => [k, EN_PLANILLA[k] ? EN_PLANILLA[k](v) : v]));
 const alta = quien => ({ USUARIO: quien, HORA: ahora(), USUARIO_CARGA_INICIAL: quien, HORA_CARGA_INICIAL: ahora() });
 // Fecha de una celda → AAAA-MM-DD (número de serie, o texto día/mes/año)
